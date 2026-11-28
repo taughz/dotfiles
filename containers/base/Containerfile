@@ -247,7 +247,7 @@ RUN install -d -m 755 $HOST_DIR $HOST_BIN_DIR $HOST_ENTRYPOINT_DIR $HOST_BASHRC_
     && install -m 644 /dev/null $HOST_ENVRC_FILE
 
 # Add the local and shared bin directories to the path
-ENV PATH="$DEV_USER_HOME/.local/bin:$HOST_BIN_DIR:$PATH"
+ENV PATH=$DEV_USER_HOME/.local/bin:$HOST_BIN_DIR:$PATH
 
 # Modify PS1 to put a * after the hostname. This is sort of useful because it
 # let's you quickly see if you are inside the container or not.

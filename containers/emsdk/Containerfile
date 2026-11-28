@@ -45,7 +45,7 @@ RUN $EMSDK_DIR/emsdk install $EMSDK_VER $EMSDK_NODE_TOOL \
 # to be updated in the future to keep it in sync with the script.
 ENV EMSDK=$EMSDK_DIR
 ENV EMSDK_NODE=$EMSDK_NODE_DIR/bin/node
-ENV PATH=$EMSDK_DIR:$EMSDK_UPSTREAM_DIR/emscripten:$EMSDK_NODE_DIR/bin:$PATH
+ENV PATH=$PATH:$EMSDK_DIR:$EMSDK_UPSTREAM_DIR/emscripten:$EMSDK_NODE_DIR/bin
 
 # Switch to non-root user
 USER $DEV_USER

@@ -48,7 +48,7 @@ RUN git clone --branch $DE_BRANCH --single-branch $DE_REPO $DE_EMACS_DIR \
     && git reset --hard $DE_HASH
 
 # Add Doom executables to PATH
-ENV PATH=$DE_EMACS_DIR/bin:$PATH
+ENV PATH=$PATH:$DE_EMACS_DIR/bin
 
 # Set environment variables used by Doom
 ENV EMACSDIR=$DE_EMACS_DIR

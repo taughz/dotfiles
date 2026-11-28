@@ -83,7 +83,7 @@ RUN install -d -m 755 -o $DEV_USER -g $DEV_USER \
         $VOL_EMACS_DIR $VOL_DOOM_DIR
 
 # Add Doom executables to PATH
-ENV PATH=$VOL_EMACS_DIR/bin:$PATH
+ENV PATH=$PATH:$VOL_EMACS_DIR/bin
 
 # Set environment variables used by Doom
 ENV EMACSDIR=$VOL_EMACS_DIR
