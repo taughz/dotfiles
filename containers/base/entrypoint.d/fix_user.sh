@@ -55,14 +55,22 @@ usermod --non-unique --login $DEV_USER --uid $DEV_USER_UID --gid $DEV_USER_GID \
 
 # Device nodes will have the host GIDs, which may or may not be in the
 # container. Either way, we need to add the user to those groups.
+declare -A seen_groups=()
 for dev in /dev/dri/card* /dev/dri/renderD*; do
     [ -c $dev ] || continue
     case $(basename $dev) in
         card*) group=video_;;
         renderD*) group=render_;;
     esac
-    getent group $group &> /dev/null \
-        || groupadd --gid $(stat -c '%g' $dev) --non-unique $group
+    gid=$(stat -c '%g' $dev)
+    [ $gid -ne 0 ] || continue
+    [ -z "${seen_groups[$group]:-}" ] || continue
+    seen_groups[$group]=1
+    if getent group $group &> /dev/null; then
+        groupmod --gid $gid --non-unique $group
+    else
+        groupadd --gid $gid --non-unique $group
+    fi
     usermod --append --groups $group $DEV_USER
 done
 

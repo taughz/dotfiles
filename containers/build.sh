@@ -194,6 +194,16 @@ if [ ${layer_requested["USER"]} -ne 0 ]; then
         --arg "CUSTOM_DEV_USER_GID=$user_gid"
         --arg "CUSTOM_DEV_USER_FULLNAME=$user_fullname"
     )
+    # Also pass along the video and render group IDs, so these groups have names
+    # inside the container (this is just cosmetic)
+    video_gid=$(stat -c '%g' /dev/dri/card* 2> /dev/null | head -n 1 || true)
+    render_gid=$(stat -c '%g' /dev/dri/renderD* 2> /dev/null | head -n 1 || true)
+    if [ -n "$video_gid" ]; then
+        pre_user_args+=(--arg "CUSTOM_VIDEO_GID=$video_gid")
+    fi
+    if [ -n "$render_gid" ]; then
+        pre_user_args+=(--arg "CUSTOM_RENDER_GID=$render_gid")
+    fi
 fi
 
 # Loop through using the previous image as the base image
