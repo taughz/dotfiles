@@ -78,9 +78,19 @@ function ensure_exists() {
 
 # Usage: echo_cmd COMMAND [ARGS...]
 #
-# Prints the command, then runs it.
+# Prints the command, then runs it. The parts of the command that would be
+# interpreted by the shell are quoted.
 function echo_cmd() {
-    printf '%s\n' "Running command:$(printf ' %q' "$@")" >&2
+    local arg
+    local line=""
+    for arg in "$@"; do
+        if printf '%s' "$arg" | grep -qzE '^[A-Za-z0-9_@%+=:,./-]+$'; then
+            line+=" $arg"
+        else
+            line+=" ${arg@Q}"
+        fi
+    done
+    printf '%s\n' "Running command:$line" >&2
     "$@"
 }
 
