@@ -239,8 +239,12 @@ ENV HOST_ENTRYPOINT_DIR="$HOST_DIR/entrypoint.d"
 # Directory for shell config fragments from the host
 ENV HOST_BASHRC_DIR="$HOST_DIR/bashrc.d"
 
-# Create the host directories, they are mount points for read-only host files
-RUN install -d -m 755 $HOST_DIR $HOST_BIN_DIR $HOST_ENTRYPOINT_DIR $HOST_BASHRC_DIR
+# File of environment variables from the host
+ENV HOST_ENVRC_FILE="$HOST_DIR/envrc"
+
+# Create the host mount points, they hold read-only files from the host
+RUN install -d -m 755 $HOST_DIR $HOST_BIN_DIR $HOST_ENTRYPOINT_DIR $HOST_BASHRC_DIR \
+    && install -m 644 /dev/null $HOST_ENVRC_FILE
 
 # Add the local and shared bin directories to the path
 ENV PATH="$DEV_USER_HOME/.local/bin:$HOST_BIN_DIR:$PATH"
@@ -263,11 +267,12 @@ RUN install -d -m 755 $ENTRYPOINT_DIR
 COPY --chown=root entrypoint.sh /entrypoint.sh
 COPY --chown=root entrypoint.d/fix_user.sh $ENTRYPOINT_DIR/10_fix_user.sh
 COPY --chown=root entrypoint.d/login_shim.sh $ENTRYPOINT_DIR/11_login_shim.sh
-COPY --chown=root entrypoint.d/vols_init.sh $ENTRYPOINT_DIR/13_vols_init.sh
-COPY --chown=root entrypoint.d/shell_init.sh $ENTRYPOINT_DIR/14_shell_init.sh
-COPY --chown=root entrypoint.d/dbus_init.sh $ENTRYPOINT_DIR/15_dbus_init.sh
-COPY --chown=root entrypoint.d/gpg_init.sh $ENTRYPOINT_DIR/16_gpg_init.sh
-COPY --chown=root entrypoint.d/xauth_init.sh $ENTRYPOINT_DIR/17_xauth_init.sh
+COPY --chown=root entrypoint.d/envrc_init.sh $ENTRYPOINT_DIR/14_envrc_init.sh
+COPY --chown=root entrypoint.d/vols_init.sh $ENTRYPOINT_DIR/15_vols_init.sh
+COPY --chown=root entrypoint.d/shell_init.sh $ENTRYPOINT_DIR/16_shell_init.sh
+COPY --chown=root entrypoint.d/dbus_init.sh $ENTRYPOINT_DIR/17_dbus_init.sh
+COPY --chown=root entrypoint.d/gpg_init.sh $ENTRYPOINT_DIR/18_gpg_init.sh
+COPY --chown=root entrypoint.d/xauth_init.sh $ENTRYPOINT_DIR/19_xauth_init.sh
 COPY --chown=root entrypoint.d/keyring_init.sh $ENTRYPOINT_DIR/20_keyring_init.sh
 COPY --chown=root entrypoint.d/gh_init.sh $ENTRYPOINT_DIR/21_gh_init.sh
 

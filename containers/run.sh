@@ -367,23 +367,27 @@ ACLI_FLAGS=(
 )
 
 # Host directories are discovered automatically from the environment variables,
-# and are always readonly (it's assumede scripts may be shared)
+# and are always readonly (it's assumed scripts may be shared)
 host_flags=()
-for host_ent in $(printf '%s\n' "$IMAGE_ENV" | grep '^HOST_[A-Z0-9_]*_DIR=.' | sort); do
-    host_dst_dir=${host_ent#*=}
-    host_src_dir=$TAUGHZ_DIR/$(basename $host_dst_dir)
-    ensure_exists d 700 $host_src_dir
-    host_flags+=(--mount "type=bind,src=$host_src_dir,dst=$host_dst_dir,readonly")
+for host_ent in $(printf '%s\n' "$IMAGE_ENV" | grep '^HOST_[A-Z0-9_]*_\(DIR\|FILE\)=.' | sort); do
+    host_dst=${host_ent#*=}
+    case ${host_ent%%=*} in
+        *_DIR) host_fod=d; host_mode=700;;
+        *_FILE) host_fod=f; host_mode=600;;
+    esac
+    host_src=$TAUGHZ_DIR/$(basename $host_dst)
+    ensure_exists $host_fod $host_mode $host_src
+    host_flags+=(--mount "type=bind,src=$host_src,dst=$host_dst,readonly")
 done
 
 # Volumes are discovered automatically from the environment variables, and are
 # always writable by the container, thus used for persistence
 vol_flags=()
 for vol_ent in $(printf '%s\n' "$IMAGE_ENV" | grep '^VOL_[A-Z0-9_]*_DIR=.' | sort); do
-    vol_dir=${vol_ent#*=}
-    host_vol_dir=$TAUGHZ_VOLS_DIR/$(basename $vol_dir)
-    ensure_exists d 700 $host_vol_dir
-    vol_flags+=(--mount "type=bind,src=$host_vol_dir,dst=$vol_dir")
+    vol_dst=${vol_ent#*=}
+    vol_src=$TAUGHZ_VOLS_DIR/$(basename $vol_dst)
+    ensure_exists d 700 $vol_src
+    vol_flags+=(--mount "type=bind,src=$vol_src,dst=$vol_dst")
 done
 
 projects_flags=()
