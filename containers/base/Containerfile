@@ -184,10 +184,39 @@ RUN install -d -m 755 -o $DEV_USER_UID -g $DEV_USER_GID \
         $DEV_USER_HOME/.host \
         $DEV_USER_HOME/.local \
         $DEV_USER_HOME/.local/bin \
+        $DEV_USER_HOME/.local/share \
     && install -d -m 700 -o $DEV_USER_UID -g $DEV_USER_GID \
         $DEV_USER_HOME/.config/gh \
         $DEV_USER_HOME/.gnupg \
         $DEV_USER_HOME/.host/gnupg
+
+# GitHub CLI stack extension variables
+ARG GH_STACK_VER="0.3.0"
+ARG GH_STACK_URL="https://github.com/github/gh-stack/releases/download/v$GH_STACK_VER/linux-amd64"
+ARG GH_STACK_MD5SUM="132d32dbb2158b6e2ed2147a447d4177"
+ARG GH_STACK_DIR="$DEV_USER_HOME/.local/share/gh/extensions/gh-stack"
+
+# Install the stack extension for the GitHub CLI. The manifest is the same one
+# the extension installer writes, so upgrades keep working.
+RUN GH_STACK_TMP=$(mktemp) \
+    && curl -fsSL -o $GH_STACK_TMP "$GH_STACK_URL" \
+    && (echo "$GH_STACK_MD5SUM  $GH_STACK_TMP" | md5sum --quiet -c -) \
+    && install -d -m 755 -o $DEV_USER_UID -g $DEV_USER_GID \
+        $DEV_USER_HOME/.local/share/gh \
+        $DEV_USER_HOME/.local/share/gh/extensions \
+        $GH_STACK_DIR \
+    && install -m 755 -o $DEV_USER_UID -g $DEV_USER_GID \
+        $GH_STACK_TMP $GH_STACK_DIR/gh-stack \
+    && { \
+        echo "owner: github"; \
+        echo "name: gh-stack"; \
+        echo "host: github.com"; \
+        echo "tag: v$GH_STACK_VER"; \
+        echo "ispinned: false"; \
+        echo "path: $GH_STACK_DIR/gh-stack"; \
+    } | install -m 644 -o $DEV_USER_UID -g $DEV_USER_GID /dev/stdin \
+        $GH_STACK_DIR/manifest.yml \
+    && rm -f $GH_STACK_TMP
 
 # Never start an agent, use the host's agent through a socket
 RUN echo "no-autostart" \
