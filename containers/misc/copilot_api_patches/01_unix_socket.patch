@@ -1,0 +1,14 @@
+Copyright (c) 2026 Tim Perkins
+
+Listen on a Unix socket, given by COPILOT_API_SOCKET, instead of a TCP port.
+
+--- a/dist/main.js
++++ b/dist/main.js
+@@ -1400,5 +1400,6 @@
+ 	serve({
+ 		fetch: server.fetch,
+-		port: options.port
++		port: options.port,
++		bun: { unix: process.env.COPILOT_API_SOCKET }
+ 	});
+ }

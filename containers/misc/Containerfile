@@ -186,6 +186,40 @@ RUN ACLI_TAR_TMP=$(mktemp) \
 # Copy entry point for ACLI authentication in a container-local keyring
 COPY --chown=root entrypoint.d/acli_init.sh $ENTRYPOINT_DIR/40_acli_init.sh
 
+# Variables for Copilot API
+ARG COPILOT_API_VER="0.7.0"
+ARG COPILOT_API_FILE="/usr/local/bin/copilot-api"
+ARG COPILOT_API_PATCH_DIR="/tmp/copilot_api_patches"
+
+# Variables for Bun (only used temporarily)
+ARG BUN_VER="1.4.5"
+ARG BUN_URL="https://github.com/oven-sh/bun/releases/download/bun-v$BUN_VER/bun-linux-x64.zip"
+ARG BUN_SHA256SUM="94559b3b528995a49452f9f2404cec74f2efd7d06e0a000a8cd214b02c3666eb"
+
+# You can find the official Bun checksums here:
+# https://github.com/oven-sh/bun/releases/download/bun-v$BUN_VER/SHASUMS256.txt
+
+# Install Copilot API. Bun is only needed for the build. The patches fix issues
+# that are not fixed upstream, e.g., listening on a Unix socket, because TCP
+# would be reachable from the network.
+RUN --mount=type=bind,src=copilot_api_patches,dst=$COPILOT_API_PATCH_DIR \
+    BUN_ZIP_TMP=$(mktemp) \
+    && BUN_TMP=$(mktemp -d) \
+    && curl -fsSL -o $BUN_ZIP_TMP "$BUN_URL" \
+    && (echo "$BUN_SHA256SUM  $BUN_ZIP_TMP" | sha256sum --quiet -c -) \
+    && unzip -q -j -d $BUN_TMP $BUN_ZIP_TMP '*/bun' \
+    && HOME=$BUN_TMP $BUN_TMP/bun add --cwd $BUN_TMP copilot-api@$COPILOT_API_VER \
+    && cat $COPILOT_API_PATCH_DIR/*.patch \
+        | patch --quiet --forward --fuzz=0 -p1 -d $BUN_TMP/node_modules/copilot-api \
+    && HOME=$BUN_TMP $BUN_TMP/bun build --compile --outfile $BUN_TMP/copilot-api \
+        $BUN_TMP/node_modules/copilot-api/dist/main.js \
+    && install -m 755 $BUN_TMP/copilot-api $COPILOT_API_FILE \
+    && rm -rf $BUN_ZIP_TMP $BUN_TMP
+
+# Copy entry point and shell setup for Copilot API, both are opt-in
+COPY --chown=root entrypoint.d/copilot_api_init.sh $ENTRYPOINT_DIR/41_copilot_api_init.sh
+COPY --chown=$DEV_USER bashrc.d/copilot_api_setup.bash $DEV_USER_HOME/.bashrc.d/40_copilot_api_setup.bash
+
 # Switch to non-root user
 USER $DEV_USER
 WORKDIR $DEV_USER_HOME

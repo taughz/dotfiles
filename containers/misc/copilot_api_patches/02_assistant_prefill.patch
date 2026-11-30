@@ -1,0 +1,18 @@
+Copyright (c) 2026 Tim Perkins
+
+End with a user message when the conversation ends with an assistant message,
+because newer models reject assistant message prefill. Based on
+ericc-ch/copilot-api#277 and ericc-ch/copilot-api#278, which are not merged.
+
+--- a/dist/main.js
++++ b/dist/main.js
+@@ -898,4 +898,9 @@
+ 	const systemMessages = handleSystemPrompt(system);
+ 	const otherMessages = anthropicMessages.flatMap((message) => message.role === "user" ? handleUserMessage(message) : handleAssistantMessage(message));
++	const lastMessage = otherMessages.at(-1);
++	if (lastMessage?.role === "assistant" && !lastMessage.tool_calls) otherMessages.push({
++		role: "user",
++		content: "Continue."
++	});
+ 	return [...systemMessages, ...otherMessages];
+ }
