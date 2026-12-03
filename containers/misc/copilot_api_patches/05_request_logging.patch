@@ -1,0 +1,100 @@
+Copyright (c) 2026 Tim Perkins
+
+Replace the generic request logger with timestamped start and end lines that
+include the model, time to first byte, and how a streamed response ended. A
+stream that fails after its headers were sent now shows as an error.
+
+--- a/dist/main.js
++++ b/dist/main.js
+@@ -15,5 +15,4 @@
+ import { Hono } from "hono";
+ import { cors } from "hono/cors";
+-import { logger } from "hono/logger";
+ import { streamSSE } from "hono/streaming";
+ import { events } from "fetch-event-stream";
+@@ -821,9 +820,70 @@
+ 			await stream.writeSSE(chunk);
+ 		}
+-	});
++	}, recordStreamError(c));
+ }
+ const isNonStreaming$1 = (response) => Object.hasOwn(response, "choices");
+ 
+ //#endregion
++//#region src/lib/request-logger.ts
++const logLine = (...parts) => {
++	console.log([(/* @__PURE__ */ new Date()).toISOString(), ...parts].join(" "));
++};
++const recordStreamError = (c) => async (error) => {
++	c.set("streamError", error.message);
++};
++async function requestLogger(c, next) {
++	const start = Date.now();
++	const { method } = c.req;
++	const path = c.req.path;
++	let model = "-";
++	let streaming = false;
++	if (method === "POST") try {
++		const body = await c.req.json();
++		model = body.model ?? "-";
++		streaming = body.stream === true;
++	} catch {}
++	logLine("<--", method, path, `model=${model}`, `stream=${streaming}`);
++	await next();
++	const status = c.res.status;
++	const body = c.res.body;
++	if (!body || !c.res.headers.get("content-type")?.startsWith("text/event-stream")) {
++		logLine("-->", method, path, status, `model=${model}`, `total=${Date.now() - start}ms`);
++		return;
++	}
++	let firstByte;
++	let finished = false;
++	const finish = (outcome) => {
++		if (finished) return;
++		finished = true;
++		const ttfb = firstByte === void 0 ? "-" : `${firstByte - start}ms`;
++		logLine("-->", method, path, status, `model=${model}`, `ttfb=${ttfb}`, `total=${Date.now() - start}ms`, outcome);
++	};
++	const reader = body.getReader();
++	const logged = new ReadableStream({
++		async pull(controller) {
++			try {
++				const { done, value } = await reader.read();
++				if (done) {
++					const error = c.get("streamError");
++					finish(error ? `error: ${error}` : "done");
++					controller.close();
++					return;
++				}
++				firstByte ??= Date.now();
++				controller.enqueue(value);
++			} catch (error) {
++				finish(`error: ${error instanceof Error ? error.message : String(error)}`);
++				controller.error(error);
++			}
++		},
++		async cancel(reason) {
++			finish("client-abort");
++			await reader.cancel(reason);
++		}
++	});
++	c.res = new Response(logged, c.res);
++}
++
++//#endregion
+ //#region src/routes/chat-completions/route.ts
+ const completionRoutes = new Hono();
+@@ -1259,5 +1319,5 @@
+ 			}
+ 		}
+-	});
++	}, recordStreamError(c));
+ }
+ const isNonStreaming = (response) => Object.hasOwn(response, "choices");
+@@ -1337,5 +1397,5 @@
+ //#region src/server.ts
+ const server = new Hono();
+-server.use(logger());
++server.use(requestLogger);
+ server.use(cors());
+ server.get("/", (c) => c.text("Server running"));

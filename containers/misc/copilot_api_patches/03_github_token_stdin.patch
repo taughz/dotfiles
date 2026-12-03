@@ -1,0 +1,34 @@
+Copyright (c) 2026 Tim Perkins
+
+Read the GitHub token from stdin with --github-token-stdin, so that it does not
+appear on the command line, where any process can read it.
+
+--- a/dist/main.js
++++ b/dist/main.js
+@@ -1366,5 +1366,9 @@
+ 	await ensurePaths();
+ 	await cacheVSCodeVersion();
+-	if (options.githubToken) {
++	if (options.githubTokenStdin) {
++		state.githubToken = (await fs.readFile("/dev/stdin", "utf8")).trim();
++		if (!state.githubToken) throw new Error("No GitHub token on stdin");
++		consola.info("Using GitHub token from stdin");
++	} else if (options.githubToken) {
+ 		state.githubToken = options.githubToken;
+ 		consola.info("Using provided GitHub token");
+@@ -1454,4 +1458,9 @@
+ 			description: "Provide GitHub token directly (must be generated using the `auth` subcommand)"
+ 		},
++		"github-token-stdin": {
++			type: "boolean",
++			default: false,
++			description: "Read the GitHub token from stdin instead of the command line"
++		},
+ 		"claude-code": {
+ 			alias: "c",
+@@ -1482,4 +1491,5 @@
+ 			rateLimitWait: args.wait,
+ 			githubToken: args["github-token"],
++			githubTokenStdin: args["github-token-stdin"],
+ 			claudeCode: args["claude-code"],
+ 			showToken: args["show-token"],

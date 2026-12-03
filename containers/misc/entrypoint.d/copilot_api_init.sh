@@ -20,20 +20,15 @@ COPILOT_API_ACCOUNT_TYPE="${COPILOT_API_ACCOUNT_TYPE:-enterprise}"
 COPILOT_API_LOG_FILE="$HOME/.local/state/copilot-api.log"
 
 if [ ! -f "$HOME/.password-store/$COPILOT_API_TOKEN_ENTRY.gpg" ]; then
-    echo "WARNING: No Copilot API token in the password store, Copilot API is not started!" >&2
-    exec "$@"
-fi
-
-copilot_api_token=$(pass show $COPILOT_API_TOKEN_ENTRY 2> /dev/null | head -n 1 || true)
-if [ -z "$copilot_api_token" ]; then
-    echo "WARNING: Failed to read the Copilot API token, Copilot API is not started!" >&2
+    echo "WARNING: The Copilot API token is required to start Copilot API!" >&2
     exec "$@"
 fi
 
 mkdir -p $(dirname $COPILOT_API_LOG_FILE)
 rm -f $COPILOT_API_SOCKET
-COPILOT_API_SOCKET=$COPILOT_API_SOCKET setsid copilot-api start \
-    --account-type $COPILOT_API_ACCOUNT_TYPE --github-token "$copilot_api_token" \
-    < /dev/null &> $COPILOT_API_LOG_FILE &
+pass show $COPILOT_API_TOKEN_ENTRY 2> /dev/null | head -n 1 \
+    | NO_COLOR=1 COPILOT_API_SOCKET=$COPILOT_API_SOCKET setsid copilot-api start \
+        --account-type $COPILOT_API_ACCOUNT_TYPE --github-token-stdin \
+        &> $COPILOT_API_LOG_FILE &
 
 exec "$@"

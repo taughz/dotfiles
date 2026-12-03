@@ -1,0 +1,14 @@
+Copyright (c) 2026 Tim Perkins
+
+Disable the Bun idle timeout, which defaults to 10 seconds and drops responses
+that pause for longer, as model responses often do.
+
+--- a/dist/main.js
++++ b/dist/main.js
+@@ -1410,5 +1410,5 @@
+ 		fetch: server.fetch,
+ 		port: options.port,
+-		bun: { unix: process.env.COPILOT_API_SOCKET }
++		bun: { unix: process.env.COPILOT_API_SOCKET, idleTimeout: 0 }
+ 	});
+ }
