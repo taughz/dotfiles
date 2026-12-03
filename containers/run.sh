@@ -241,7 +241,6 @@ ensure_exists d 700 $HOME/.cache/pip
 ensure_exists d 700 $HOME/.cache/uv
 ensure_exists d 700 $HOME/.claude
 ensure_exists f 600 $HOME/.claude.json
-ensure_exists d 700 $HOME/.config/acli
 ensure_exists d 700 $HOME/.config/gcloud
 ensure_exists d 700 $HOME/.config/gh
 ensure_exists f 600 $HOME/.config/gh/config.yml
@@ -372,10 +371,6 @@ GCLOUD_FLAGS=(
     --mount "type=bind,src=$HOME/.config/gcloud,dst=$CHOME/.config/gcloud"
 )
 
-ACLI_FLAGS=(
-    --mount "type=bind,src=$HOME/.config/acli,dst=$CHOME/.config/acli"
-)
-
 # Host directories are discovered automatically from the environment variables,
 # and are always readonly (it's assumed scripts may be shared)
 host_flags=()
@@ -443,7 +438,7 @@ echo_cmd docker run --rm --tty --interactive --network=host --env "TERM=$TERM" \
     "${SSH_FLAGS[@]}" "${GPG_FLAGS[@]}" "${PASS_FLAGS[@]}" "${GIT_FLAGS[@]}" \
     "${GH_FLAGS[@]}" "${XPRA_FLAGS[@]}" "${CLAUDE_FLAGS[@]}" "${COPILOT_FLAGS[@]}" \
     "${BAZEL_FLAGS[@]}" "${PIP_FLAGS[@]}" "${UV_FLAGS[@]}" "${JFROG_FLAGS[@]}" \
-    "${GCLOUD_FLAGS[@]}" "${ACLI_FLAGS[@]}" "${host_flags[@]}" "${vol_flags[@]}" \
+    "${GCLOUD_FLAGS[@]}" "${host_flags[@]}" "${vol_flags[@]}" \
     "${projects_flags[@]}" "${tz_flags[@]}" \
     "$TARGET_IMAGE"
 
