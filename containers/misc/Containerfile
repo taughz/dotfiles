@@ -165,26 +165,23 @@ RUN SOPS_TMP=$(mktemp) \
     && $SOPS_FILE completion bash > $SOPS_COMP_FILE \
     && rm -f $SOPS_TMP
 
-# Variables for Atlassian CLI
-ARG ACLI_VER="1.3.36"           # Latest version with Bash completion
-ARG ACLI_URL="https://acli.atlassian.com/linux/$ACLI_VER-stable/acli_$ACLI_VER-stable_linux_amd64.tar.gz"
-ARG ACLI_MD5SUM="e4cfcfdd4711f7cd37138667d505d8d2"
-ARG ACLI_FILE="/usr/local/bin/acli"
-ARG ACLI_COMP_FILE="/etc/bash_completion.d/acli"
+# Variables for TWG CLI
+ARG TWG_VER="1.5.0"
+ARG TWG_URL="https://teamwork-graph.atlassian.com/cli/twg-linux-x64-v$TWG_VER"
+ARG TWG_SHA256SUM="e3e2c8df73cc8f94c6a30f640acc668e7e0a201e5ad75ce4b9150985fe1173be"
+ARG TWG_FILE="/usr/local/bin/twg"
+ARG TWG_COMP_FILE="/etc/bash_completion.d/twg"
 
-# Install Atlassian CLI and enable Bash completion
-RUN ACLI_TAR_TMP=$(mktemp) \
-    && ACLI_TMP=$(mktemp) \
-    && ACLI_HOME_TMP=$(mktemp -d) \
-    && curl -fsSL -o $ACLI_TAR_TMP "$ACLI_URL" \
-    && (echo "$ACLI_MD5SUM  $ACLI_TAR_TMP" | md5sum --quiet -c -) \
-    && tar -xzOf $ACLI_TAR_TMP --wildcards '*/acli' > $ACLI_TMP \
-    && install -m 755 $ACLI_TMP $ACLI_FILE \
-    && HOME=$ACLI_HOME_TMP $ACLI_FILE completion bash > $ACLI_COMP_FILE \
-    && rm -rf $ACLI_TAR_TMP $ACLI_TMP $ACLI_HOME_TMP
+# Install TWG CLI and enable Bash completion
+RUN TWG_TMP=$(mktemp) \
+    && curl -fsSL -o $TWG_TMP "$TWG_URL" \
+    && (echo "$TWG_SHA256SUM  $TWG_TMP" | sha256sum --quiet -c -) \
+    && install -m 755 $TWG_TMP $TWG_FILE \
+    && $TWG_FILE completion script bash > $TWG_COMP_FILE \
+    && rm -f $TWG_TMP
 
-# Copy entry point for ACLI authentication in a container-local keyring
-COPY --chown=root entrypoint.d/acli_init.sh $ENTRYPOINT_DIR/40_acli_init.sh
+# Copy entry point for TWG authentication from the password store
+COPY --chown=root entrypoint.d/twg_init.sh $ENTRYPOINT_DIR/40_twg_init.sh
 
 # Variables for Copilot API
 ARG COPILOT_API_VER="0.7.0"
