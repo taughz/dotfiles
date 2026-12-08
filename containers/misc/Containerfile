@@ -213,9 +213,10 @@ RUN --mount=type=bind,src=copilot_api_patches,dst=$COPILOT_API_PATCH_DIR \
     && install -m 755 $BUN_TMP/copilot-api $COPILOT_API_FILE \
     && rm -rf $BUN_ZIP_TMP $BUN_TMP
 
-# Copy entry point and shell setup for Copilot API, both are opt-in
+# Copy files to support the optional use Copilot API
 COPY --chown=root entrypoint.d/copilot_api_init.sh $ENTRYPOINT_DIR/41_copilot_api_init.sh
 COPY --chown=$DEV_USER bashrc.d/copilot_api_setup.bash $DEV_USER_HOME/.bashrc.d/40_copilot_api_setup.bash
+COPY --chown=root copilot_api_launcher.sh /usr/local/bin/copilot-api-launcher
 
 # Switch to non-root user
 USER $DEV_USER

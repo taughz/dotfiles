@@ -1,0 +1,60 @@
+Copyright (c) 2026 Tim Perkins
+
+Refresh the Copilot token by the wall clock, checking every minute and before
+each request, instead of with one long timer. The timer does not run while the
+host is suspended, so the token would expire before it fired, and requests
+would fail with 401 until it did.
+
+--- a/dist/main.js
++++ b/dist/main.js
+@@ -228,22 +228,23 @@
+ const readGithubToken = () => fs.readFile(PATHS.GITHUB_TOKEN_PATH, "utf8");
+ const writeGithubToken = (token) => fs.writeFile(PATHS.GITHUB_TOKEN_PATH, token);
+-const setupCopilotToken = async () => {
++let copilotTokenRefreshAt = 0;
++let copilotTokenRefresh;
++const refreshCopilotToken = async () => {
+ 	const { token, refresh_in } = await getCopilotToken();
+ 	state.copilotToken = token;
+-	consola.debug("GitHub Copilot Token fetched successfully!");
++	copilotTokenRefreshAt = Date.now() + (refresh_in - 60) * 1e3;
+ 	if (state.showToken) consola.info("Copilot token:", token);
+-	const refreshInterval = (refresh_in - 60) * 1e3;
+-	setInterval(async () => {
+-		consola.debug("Refreshing Copilot token");
+-		try {
+-			const { token: token$1 } = await getCopilotToken();
+-			state.copilotToken = token$1;
+-			consola.debug("Copilot token refreshed");
+-			if (state.showToken) consola.info("Refreshed Copilot token:", token$1);
+-		} catch (error) {
+-			consola.error("Failed to refresh Copilot token:", error);
+-			throw error;
+-		}
+-	}, refreshInterval);
++};
++const ensureCopilotToken = async () => {
++	if (Date.now() < copilotTokenRefreshAt) return;
++	copilotTokenRefresh ??= refreshCopilotToken().then(() => consola.info("Copilot token refreshed")).catch((error) => consola.error("Failed to refresh Copilot token:", error)).finally(() => {
++		copilotTokenRefresh = void 0;
++	});
++	await copilotTokenRefresh;
++};
++const setupCopilotToken = async () => {
++	await refreshCopilotToken();
++	consola.debug("GitHub Copilot Token fetched successfully!");
++	setInterval(ensureCopilotToken, 60 * 1e3);
+ };
+ async function setupGitHubToken(options) {
+@@ -766,4 +767,5 @@
+ //#region src/services/copilot/create-chat-completions.ts
+ const createChatCompletions = async (payload) => {
++	await ensureCopilotToken();
+ 	if (!state.copilotToken) throw new Error("Copilot token not found");
+ 	const enableVision = payload.messages.some((x) => typeof x.content !== "string" && x.content?.some((x$1) => x$1.type === "image_url"));
+@@ -899,4 +901,5 @@
+ //#region src/services/copilot/create-embeddings.ts
+ const createEmbeddings = async (payload) => {
++	await ensureCopilotToken();
+ 	if (!state.copilotToken) throw new Error("Copilot token not found");
+ 	const response = await fetch(`${copilotBaseUrl(state)}/embeddings`, {
