@@ -30,6 +30,10 @@ GNUPG_EXTRA_DIR="$RUNTIME_DIR/gnupg-extra"
 PASS_DIR=${PASSWORD_STORE_DIR:-$HOME/.password-store}
 PASS_CONTAINER_DIR="$PASS_DIR/container"
 
+# The host PulseAudio directory and its socket
+PULSE_DIR="$RUNTIME_DIR/pulse"
+PULSE_SOCKET="$PULSE_DIR/native"
+
 # Usage: show_usage
 #
 # Prints help message for this script.
@@ -309,6 +313,15 @@ else
     fi
 fi
 
+audio_flags=()
+if [ -S $PULSE_SOCKET ]; then
+    audio_flags+=(--mount "type=bind,src=$PULSE_DIR,dst=/run/user/$user_uid/pulse,readonly")
+else
+    echo "WARNING: No PulseAudio socket: $PULSE_SOCKET" >&2
+    echo "WARNING: Sound will not be available!" >&2
+fi
+
+
 SSH_FLAGS=(
     --mount "type=bind,src=$HOME/.ssh,dst=$CHOME/.ssh"
 )
@@ -434,12 +447,12 @@ if [ -e /proc/driver/nvidia/version ]; then
 fi
 
 echo_cmd docker run --rm --tty --interactive --network=host --env "TERM=$TERM" \
-    "${privileged_flags[@]}" "${gpu_flags[@]}" "${fixed_user_flags[@]}" "${display_flags[@]}" \
-    "${SSH_FLAGS[@]}" "${GPG_FLAGS[@]}" "${PASS_FLAGS[@]}" "${GIT_FLAGS[@]}" \
-    "${GH_FLAGS[@]}" "${XPRA_FLAGS[@]}" "${CLAUDE_FLAGS[@]}" "${COPILOT_FLAGS[@]}" \
-    "${BAZEL_FLAGS[@]}" "${PIP_FLAGS[@]}" "${UV_FLAGS[@]}" "${JFROG_FLAGS[@]}" \
-    "${GCLOUD_FLAGS[@]}" "${host_flags[@]}" "${vol_flags[@]}" \
-    "${projects_flags[@]}" "${tz_flags[@]}" \
+    "${privileged_flags[@]}" "${gpu_flags[@]}" "${fixed_user_flags[@]}" \
+    "${display_flags[@]}" "${audio_flags[@]}" "${SSH_FLAGS[@]}" "${GPG_FLAGS[@]}" \
+    "${PASS_FLAGS[@]}" "${GIT_FLAGS[@]}" "${GH_FLAGS[@]}" "${XPRA_FLAGS[@]}" \
+    "${CLAUDE_FLAGS[@]}" "${COPILOT_FLAGS[@]}" "${BAZEL_FLAGS[@]}" "${PIP_FLAGS[@]}" \
+    "${UV_FLAGS[@]}" "${JFROG_FLAGS[@]}" "${GCLOUD_FLAGS[@]}" "${host_flags[@]}" \
+    "${vol_flags[@]}" "${projects_flags[@]}" "${tz_flags[@]}" \
     "$TARGET_IMAGE"
 
 exit 0

@@ -78,6 +78,21 @@ RUN apt-get update \
         mesa-utils \
     && rm -rf /var/lib/apt/lists/*
 
+# Install the PulseAudio client to get sound working
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        alsa-utils \
+        libasound2-plugins \
+        libpulse0 \
+        pulseaudio-utils \
+    && rm -rf /var/lib/apt/lists/*
+
+# Route ALSA through PulseAudio so that works too
+RUN { \
+        echo "pcm.!default { type pulse }"; \
+        echo "ctl.!default { type pulse }"; \
+    } | install -m 644 /dev/stdin /etc/asound.conf
+
 # Install tools for network debugging
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
