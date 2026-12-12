@@ -1,0 +1,12 @@
+# /etc/udev/rules.d/50-m64-usb-access.rules
+
+# This rule gives the user raw USB access to the ModRetro M64 console (0110) and
+# controller (0111), and to the bootloader used for firmware updates. The
+# bootloader ID is the generic one for STM32 chips in DFU mode. Therefore, it
+# may also work for other devices.
+#
+# We use the number 50 so this rule gets sorted before `73-seat-late.rules`,
+# which is what converts the `uaccess` tag into actual user access.
+
+ACTION=="add", SUBSYSTEM=="usb", ATTRS{idVendor}=="374e", ATTRS{idProduct}=="0110|0111", TAG+="uaccess"
+ACTION=="add", SUBSYSTEM=="usb", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="df11", TAG+="uaccess"

@@ -1,0 +1,12 @@
+# /etc/udev/rules.d/99-joystick-nodes.rules
+
+# Maintain a directory of joystick device nodes, which can be bind mounted into
+# a container to give it the joysticks without the keyboards and mice. The real
+# device nodes are left alone, so this does not affect the host.
+#
+# We use the number 99 so this rule gets sorted after `60-input-id.rules`, which
+# is what sets the joystick property. That rule doesn't do removals, so for
+# removals we just match all input devices, and the script takes care of it.
+
+SUBSYSTEM=="input", KERNEL=="event*|js*", ENV{ID_INPUT_JOYSTICK}=="?*", ACTION=="add", RUN+="/usr/local/lib/udev/joystick-nodes add %k %M %m"
+SUBSYSTEM=="input", KERNEL=="event*|js*", ACTION=="remove", RUN+="/usr/local/lib/udev/joystick-nodes remove %k"
