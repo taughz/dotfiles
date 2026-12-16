@@ -1,0 +1,7 @@
+# /etc/udev/rules.d/90-le-address-resolution.rules
+
+# Sets the address resolution flag on LE devices again when an adapter appears.
+# A flaky adapter can be reset by its driver, which removes it and adds it back,
+# and BlueZ loses the flag when it registers the adapter again.
+
+SUBSYSTEM=="bluetooth", ENV{DEVTYPE}=="host", ACTION=="add", TAG+="systemd", ENV{SYSTEMD_WANTS}+="le-address-resolution.service"

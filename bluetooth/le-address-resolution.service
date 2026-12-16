@@ -1,0 +1,26 @@
+# /etc/systemd/system/le-address-resolution.service
+
+# Sets the address resolution flag on LE devices that advertise with private
+# addresses, so they can reconnect on their own. BlueZ loses the flag whenever
+# it registers the adapter, which happens when it starts, and after resuming
+# from hibernation. Resuming from a plain suspend is covered too, in case some
+# adapter is reset by that. A udev rule covers an adapter being added again.
+
+[Unit]
+Description=Set address resolution on Bluetooth LE devices
+After=bluetooth.service
+After=systemd-suspend.service
+After=systemd-hibernate.service
+After=systemd-hybrid-sleep.service
+After=systemd-suspend-then-hibernate.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/bluetooth/le-address-resolution
+
+[Install]
+WantedBy=bluetooth.service
+WantedBy=systemd-suspend.service
+WantedBy=systemd-hibernate.service
+WantedBy=systemd-hybrid-sleep.service
+WantedBy=systemd-suspend-then-hibernate.service
