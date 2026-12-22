@@ -34,6 +34,10 @@ PASS_CONTAINER_DIR="$PASS_DIR/container"
 PULSE_DIR="$RUNTIME_DIR/pulse"
 PULSE_SOCKET="$PULSE_DIR/native"
 
+# The host Avahi directory and its socket
+AVAHI_DIR="/run/avahi-daemon"
+AVAHI_SOCKET="$AVAHI_DIR/socket"
+
 # Usage: show_usage
 #
 # Prints help message for this script.
@@ -321,6 +325,14 @@ else
     echo "WARNING: Sound will not be available!" >&2
 fi
 
+mdns_flags=()
+if [ -S $AVAHI_SOCKET ]; then
+    mdns_flags+=(--mount "type=bind,src=$AVAHI_DIR,dst=/run/avahi-daemon,readonly")
+else
+    echo "WARNING: No Avahi socket: $AVAHI_SOCKET" >&2
+    echo "WARNING: mDNS names will not resolve!" >&2
+fi
+
 
 SSH_FLAGS=(
     --mount "type=bind,src=$HOME/.ssh,dst=$CHOME/.ssh"
@@ -448,8 +460,8 @@ fi
 
 echo_cmd docker run --rm --tty --interactive --network=host --env "TERM=$TERM" \
     "${privileged_flags[@]}" "${gpu_flags[@]}" "${fixed_user_flags[@]}" \
-    "${display_flags[@]}" "${audio_flags[@]}" "${SSH_FLAGS[@]}" "${GPG_FLAGS[@]}" \
-    "${PASS_FLAGS[@]}" "${GIT_FLAGS[@]}" "${GH_FLAGS[@]}" "${XPRA_FLAGS[@]}" \
+    "${display_flags[@]}" "${audio_flags[@]}" "${mdns_flags[@]}" "${SSH_FLAGS[@]}" \
+    "${GPG_FLAGS[@]}" "${PASS_FLAGS[@]}" "${GIT_FLAGS[@]}" "${GH_FLAGS[@]}" "${XPRA_FLAGS[@]}" \
     "${CLAUDE_FLAGS[@]}" "${COPILOT_FLAGS[@]}" "${BAZEL_FLAGS[@]}" "${PIP_FLAGS[@]}" \
     "${UV_FLAGS[@]}" "${JFROG_FLAGS[@]}" "${GCLOUD_FLAGS[@]}" "${host_flags[@]}" \
     "${vol_flags[@]}" "${projects_flags[@]}" "${tz_flags[@]}" \

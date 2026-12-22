@@ -105,6 +105,12 @@ RUN apt-get update \
         net-tools \
     && rm -rf /var/lib/apt/lists/*
 
+# Resolve mDNS names through the Avahi daemon on the host
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        libnss-mdns \
+    && rm -rf /var/lib/apt/lists/*
+
 # Set up language
 ENV LANG="en_US.UTF-8"
 
