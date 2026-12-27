@@ -1,0 +1,10 @@
+# /etc/sudoers.d/as-agent
+
+# Allow the main user to run commands as the agent user without a password. This
+# does not allow anything as root, and does not give the agent user any access.
+# The new terminal keeps the agent from reading or faking input on the main
+# user's terminal after the command exits.
+
+Defaults>agent use_pty
+Defaults>agent env_keep += "COLORTERM TERM_PROGRAM"
+@MAIN_USER@ ALL=(agent) NOPASSWD: ALL
