@@ -16,6 +16,7 @@ on:
 
 env:
   TARGET_IMAGE: ghcr.io/taughz/dev
+  N64_BUILDER_IMAGE: ghcr.io/taughz/dev-n64-builder
   EMACS_BUILDER_IMAGE: ghcr.io/taughz/dev-emacs-builder
   DOOM_CACHE_IMAGE: ghcr.io/taughz/dev-doom-cache
 
@@ -43,6 +44,19 @@ jobs:
             tag=$(sed -e 's/[^A-Za-z0-9]\+/-/g' -e 's/^-\+//' <<< "${{ github.ref_name }}")
           fi
           echo "tag=$tag" >> $GITHUB_OUTPUT
+      - name: Build N64 Builder Image
+        id: n64_builder
+        uses: taughz/hn2b@70594dcbb344b73ce700fdde3e31e0638bd45bef
+        with:
+          image: ${{ env.N64_BUILDER_IMAGE }}:${{ steps.target_tag.outputs.tag }}
+          context: containers/n64/n64_builder
+          dockerfile: Containerfile
+          skip-pull: true
+          push: true
+          registry-pass: ${{ secrets.REGISTRY_TOKEN }}
+          cache-from: |
+            type=registry,ref=${{ env.N64_BUILDER_IMAGE }}:${{ steps.target_tag.outputs.tag }}
+            ${{ github.event_name == 'pull_request' && format('type=registry,ref={0}:main', env.N64_BUILDER_IMAGE) || '' }}
       - name: Build Emacs Builder Image
         id: emacs_builder
         uses: taughz/hn2b@70594dcbb344b73ce700fdde3e31e0638bd45bef
@@ -154,6 +168,22 @@ jobs:
           cache-from: |
             type=registry,ref=${{ env.TARGET_IMAGE }}:${{ steps.target_tag.outputs.tag }}-emsdk
             ${{ github.event_name == 'pull_request' && format('type=registry,ref={0}:main-emsdk', env.TARGET_IMAGE) || '' }}
+      - name: Build N64 Layer
+        id: n64
+        uses: taughz/hn2b@70594dcbb344b73ce700fdde3e31e0638bd45bef
+        with:
+          image: ${{ env.TARGET_IMAGE }}:${{ steps.target_tag.outputs.tag }}-n64
+          context: containers/n64
+          dockerfile: Containerfile
+          base-image: ${{ steps.emsdk.outputs.image }}
+          build-args: |
+            N64_BUILDER_IMAGE=${{ steps.n64_builder.outputs.image }}
+          skip-pull: true
+          push: true
+          registry-pass: ${{ secrets.REGISTRY_TOKEN }}
+          cache-from: |
+            type=registry,ref=${{ env.TARGET_IMAGE }}:${{ steps.target_tag.outputs.tag }}-n64
+            ${{ github.event_name == 'pull_request' && format('type=registry,ref={0}:main-n64', env.TARGET_IMAGE) || '' }}
       - name: Build Miscellaneous Layer
         id: misc
         uses: taughz/hn2b@70594dcbb344b73ce700fdde3e31e0638bd45bef
@@ -161,7 +191,7 @@ jobs:
           image: ${{ env.TARGET_IMAGE }}:${{ steps.target_tag.outputs.tag }}-misc
           context: containers/misc
           dockerfile: Containerfile
-          base-image: ${{ steps.emsdk.outputs.image }}
+          base-image: ${{ steps.n64.outputs.image }}
           skip-pull: true
           push: true
           registry-pass: ${{ secrets.REGISTRY_TOKEN }}

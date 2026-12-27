@@ -14,10 +14,11 @@ HN2B="${HN2B:-hn2b.sh}"
 IMAGE_REPO="ghcr.io/taughz/dev"
 DEFAULT_TARGET_TAG="built"
 
+N64_BUILDER_REPO="ghcr.io/taughz/dev-n64-builder"
 EMACS_BUILDER_REPO="ghcr.io/taughz/dev-emacs-builder"
 DOOM_CACHE_REPO="ghcr.io/taughz/dev-doom-cache"
 
-IMAGES=("BASE" "AGENT" "CPP" "PYTHON" "ROS" "EMSDK" "MISC" "EMACS" "XPRA" "USER")
+IMAGES=("BASE" "AGENT" "CPP" "PYTHON" "ROS" "EMSDK" "N64" "MISC" "EMACS" "XPRA" "USER")
 
 declare -A IMAGE_DIRS=(
     ["BASE"]="$SCRIPT_DIR/base"
@@ -26,6 +27,8 @@ declare -A IMAGE_DIRS=(
     ["PYTHON"]="$SCRIPT_DIR/python"
     ["ROS"]="$SCRIPT_DIR/ros"
     ["EMSDK"]="$SCRIPT_DIR/emsdk"
+    ["N64"]="$SCRIPT_DIR/n64"
+    ["N64_BUILDER"]="$SCRIPT_DIR/n64/n64_builder"
     ["MISC"]="$SCRIPT_DIR/misc"
     ["EMACS"]="$SCRIPT_DIR/emacs"
     ["EMACS_BUILDER"]="$SCRIPT_DIR/emacs/emacs_builder"
@@ -41,8 +44,9 @@ function show_usage() {
     cat <<EOF >&2
 Usage: $(basename "$0") [-t | --tag TAG] [-a | --all] [-b | --agent]
             [-c | --cpp] [-p | --python] [-r | --ros] [-w | --emsdk]
-            [-m | --misc] [-e | --emacs] [-x | --xpra] [-u | --user]
-            [-k | --no-cache] [-n | --name] [-l | --log] [-h | --help]
+            [-s | --n64] [-m | --misc] [-e | --emacs] [-x | --xpra]
+            [-u | --user] [-k | --no-cache] [-n | --name] [-l | --log]
+            [-h | --help]
 
 Make the Taughz development image.
 
@@ -53,6 +57,7 @@ Make the Taughz development image.
     -p | --python       Build the Python layer
     -r | --ros          Build the ROS layer
     -w | --emsdk        Build the EMSDK (Emscripten) layer
+    -s | --n64          Build the N64 layer
     -m | --misc         Build the miscellaneous layer
     -e | --emacs        Build the Emacs layer
     -x | --xpra         Build the Xpra layer
@@ -73,6 +78,7 @@ declare -A layer_requested=(
     ["PYTHON"]=0
     ["ROS"]=0
     ["EMSDK"]=0
+    ["N64"]=0
     ["MISC"]=0
     ["EMACS"]=0
     ["XPRA"]=0
@@ -92,6 +98,7 @@ for arg in "$@"; do
         "--python") set -- "$@" "-p";;
         "--ros") set -- "$@" "-r";;
         "--emsdk") set -- "$@" "-w";;
+        "--n64") set -- "$@" "-s";;
         "--misc") set -- "$@" "-m";;
         "--emacs") set -- "$@" "-e";;
         "--xpra") set -- "$@" "-x";;
@@ -106,7 +113,7 @@ for arg in "$@"; do
 done
 
 # Parse short options using getopts
-while getopts "t:abcprwmexuknlh" arg &> /dev/null; do
+while getopts "t:abcprwsmexuknlh" arg &> /dev/null; do
     case "$arg" in
         "t") target_tag=$OPTARG;;
         "a") for co in "${IMAGES[@]}"; do
@@ -117,6 +124,7 @@ while getopts "t:abcprwmexuknlh" arg &> /dev/null; do
         "p") layer_requested["PYTHON"]=1;;
         "r") layer_requested["ROS"]=1;;
         "w") layer_requested["EMSDK"]=1;;
+        "s") layer_requested["N64"]=1;;
         "m") layer_requested["MISC"]=1;;
         "e") layer_requested["EMACS"]=1;;
         "x") layer_requested["XPRA"]=1;;
@@ -163,6 +171,16 @@ if [ $show_name -ne 0 ]; then
 fi
 if [ $show_log -ne 0 ]; then
     extra_args+=("--log")
+fi
+
+# Get the N64 builder image ready
+pre_n64_args=()
+if [ ${layer_requested["N64"]} -ne 0 ]; then
+    hn2b_output=$($HN2B --script \
+        "${extra_args[@]}" --file Containerfile $N64_BUILDER_REPO \
+        "${IMAGE_DIRS['N64_BUILDER']}")
+    n64_builder_image=$(echo "$hn2b_output" | grep -Po "(?<=GENERATED_IMAGE=).*")
+    pre_n64_args+=(--arg "N64_BUILDER_IMAGE=$n64_builder_image")
 fi
 
 # Get the Emacs builder and Doom cache images ready
@@ -214,6 +232,10 @@ for image in "${IMAGES[@]}"; do
     if [ -n "$generated_image" ]; then
         base_image_args=(--base "$generated_image")
     fi
+    n64_args=()
+    if [ $image = "N64" ]; then
+        n64_args=("${pre_n64_args[@]}")
+    fi
     emacs_args=()
     if [ $image = "EMACS" ]; then
         emacs_args=("${pre_emacs_args[@]}")
@@ -223,8 +245,8 @@ for image in "${IMAGES[@]}"; do
         user_args=("${pre_user_args[@]}")
     fi
     hn2b_output=$($HN2B --script \
-        "${extra_args[@]}" "${base_image_args[@]}" "${emacs_args[@]}" "${user_args[@]}" \
-        --file Containerfile $IMAGE_REPO "${IMAGE_DIRS[$image]}")
+        "${extra_args[@]}" "${base_image_args[@]}" "${n64_args[@]}" "${emacs_args[@]}" \
+        "${user_args[@]}" --file Containerfile $IMAGE_REPO "${IMAGE_DIRS[$image]}")
     generated_image=$(echo "$hn2b_output" | grep -Po "(?<=GENERATED_IMAGE=).*")
 done
 

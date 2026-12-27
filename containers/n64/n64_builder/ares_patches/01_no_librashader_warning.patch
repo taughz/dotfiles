@@ -1,0 +1,18 @@
+Copyright (c) 2026 Tim Perkins
+
+Remove the warning printed when librashader cannot be loaded. It is not
+distributed for Linux, so the load always fails and the warning is printed on
+every start, even though the shaders it enables are disabled on purpose.
+
+--- a/ruby/video/opengl/main.hpp
++++ b/ruby/video/opengl/main.hpp
+@@ -123,9 +123,6 @@
+   glEnable(GL_DITHER);
+ 
+   _libra = librashader_load_instance();
+-  if(!_libra.instance_loaded) {
+-    print("OpenGL: Failed to load librashader: shaders will be disabled\n");
+-  }
+ 
+   setShader(shader);
+   return initialized = true;

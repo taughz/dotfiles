@@ -1,0 +1,176 @@
+# n64/n64_builder/Containerfile
+
+# Copyright (c) 2026 Tim Perkins
+
+FROM ubuntu:22.04
+
+# Set shell to Bash with better error flags
+SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
+
+# Ensure root user
+USER root
+WORKDIR /
+
+# Make sure we don't get prompted
+ARG DEBIAN_FRONTEND="noninteractive"
+ARG TERM="dumb"
+
+# Install necessary prerequisites
+RUN apt-get update \
+    && apt-get install -y \
+        ca-certificates \
+        curl \
+        git \
+        patch \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install build dependencies. Note the inclusion of GCC 12, which Ares and the
+# Tiny3D model importer need for C++20.
+RUN apt-get update \
+    && apt-get install -y \
+        build-essential \
+        g++-12 \
+        gcc-12 \
+        libao-dev \
+        libasound2-dev \
+        libdbus-1-dev \
+        libgl-dev \
+        libgtk-3-dev \
+        libopenal-dev \
+        libpulse-dev \
+        libudev-dev \
+        libvulkan-dev \
+        libx11-dev \
+        libxcursor-dev \
+        libxext-dev \
+        libxfixes-dev \
+        libxi-dev \
+        libxkbcommon-dev \
+        libxrandr-dev \
+        libxss-dev \
+        libxtst-dev \
+        ninja-build \
+        pkg-config \
+    && rm -rf /var/lib/apt/lists/*
+
+# CMake variables (Ares requires at least 3.28, but Jammy only has 3.22)
+ARG CMAKE_VER="3.31.9"
+ARG CMAKE_URL="https://github.com/Kitware/CMake/releases/download/v$CMAKE_VER/cmake-$CMAKE_VER-linux-x86_64.tar.gz"
+ARG CMAKE_SHA256SUM="312d78e0b7c5c9b4a97a87a46c3e525aa84895fe8135c238c4616bba73dc9518"
+ARG CMAKE_DIR="/opt/cmake/$CMAKE_VER"
+
+# You can find the official checksums here:
+# https://github.com/Kitware/CMake/releases/download/v$CMAKE_VER/cmake-$CMAKE_VER-SHA-256.txt
+
+# Install CMake
+RUN CMAKE_TMP=$(mktemp) \
+    && curl -fL -o $CMAKE_TMP "$CMAKE_URL" \
+    && (echo "$CMAKE_SHA256SUM  $CMAKE_TMP" | sha256sum --quiet -c -) \
+    && install -d -m 755 $CMAKE_DIR \
+    && tar -xf $CMAKE_TMP --strip-components=1 -C $CMAKE_DIR \
+    && rm -f $CMAKE_TMP
+
+ENV PATH=$PATH:$CMAKE_DIR/bin
+
+# Libdragon variables
+ARG LIBDRAGON_REPO="https://github.com/n64brew/libdragon"
+ARG LIBDRAGON_BRANCH="preview"
+ARG LIBDRAGON_HASH="f26e1c16145e4d6ad7e391e1306513d684083c02"
+
+# N64 toolchain variables. The toolchain is supplied by Libdragon as an asset of
+# a rolling release, so the checksum is what actually pins the version.
+ARG N64_TC_TAG="toolchain-continuous-prerelease"
+ARG N64_TC_URL="$LIBDRAGON_REPO/releases/download/$N64_TC_TAG/gcc-toolchain-mips64-x86_64.deb"
+ARG N64_TC_SHA256SUM="6ef5e56e717d36610116202e97717de1a18066d9be58e19167bfcbf0dda0ff00"
+
+# You can find the official checksums here, as the digest of each asset:
+# https://api.github.com/repos/n64brew/libdragon/releases/tags/toolchain-continuous-prerelease
+
+# Install the N64 toolchain (to /opt/libdragon)
+RUN N64_TC_TMP=$(mktemp) \
+    && curl -fL -o $N64_TC_TMP "$N64_TC_URL" \
+    && (echo "$N64_TC_SHA256SUM  $N64_TC_TMP" | sha256sum --quiet -c -) \
+    && dpkg -i $N64_TC_TMP \
+    && rm -f $N64_TC_TMP
+
+# Must be set for N64 tools
+ENV N64_INST="/opt/libdragon"
+ENV PATH=$PATH:$N64_INST/bin
+
+# Build and install Libdragon (to /opt/libdragon)
+RUN LIBDRAGON_TMP=$(mktemp -d) \
+    && git clone --branch $LIBDRAGON_BRANCH --single-branch $LIBDRAGON_REPO $LIBDRAGON_TMP \
+    && git -C $LIBDRAGON_TMP reset --hard $LIBDRAGON_HASH \
+    && make -C $LIBDRAGON_TMP install-mk \
+    && make -C $LIBDRAGON_TMP -j$(nproc) libdragon tools \
+    && make -C $LIBDRAGON_TMP install tools-install \
+    && rm -rf $LIBDRAGON_TMP
+
+# Tiny3D variables
+ARG TINY3D_REPO="https://github.com/HailToDodongo/tiny3d"
+ARG TINY3D_BRANCH="main"
+ARG TINY3D_HASH="2f509c470d7c031cd0f433fbe76806372432acf8"
+
+# Build and install Tiny3D, plus its glTF model importer (to /opt/libdragon)
+RUN TINY3D_TMP=$(mktemp -d) \
+    && git clone --branch $TINY3D_BRANCH --single-branch $TINY3D_REPO $TINY3D_TMP \
+    && git -C $TINY3D_TMP reset --hard $TINY3D_HASH \
+    && make -C $TINY3D_TMP -j$(nproc) \
+    && make -C $TINY3D_TMP install \
+    && make -C $TINY3D_TMP/tools/gltf_importer -j$(nproc) CXX=g++-12 \
+    && make -C $TINY3D_TMP/tools/gltf_importer install \
+    && rm -rf $TINY3D_TMP
+
+# SDL3 variables
+ARG SDL3_VER="3.4.22"
+ARG SDL3_URL="https://github.com/libsdl-org/SDL/releases/download/release-$SDL3_VER/SDL3-$SDL3_VER.tar.gz"
+ARG SDL3_SHA256SUM="60311d7eb782ba4db8dcf29c01c25e04071973a464a31dd96016dcdbe3ec9427"
+
+# You can find the official checksums here, as the digest of each asset:
+# https://api.github.com/repos/libsdl-org/SDL/releases/tags/release-$SDL3_VER
+
+# Build and install SDL3. Ares needs this for gamepad support. We would normally
+# use the packaged SDL2 that ships for Ubuntu, but Ares needs SDL3 specifically.
+RUN SDL3_TMP=$(mktemp -d) \
+    && curl -fL -o $SDL3_TMP/sdl3.tar.gz "$SDL3_URL" \
+    && (echo "$SDL3_SHA256SUM  $SDL3_TMP/sdl3.tar.gz" | sha256sum --quiet -c -) \
+    && install -d -m 755 $SDL3_TMP/src \
+    && tar -xf $SDL3_TMP/sdl3.tar.gz --strip-components=1 -C $SDL3_TMP/src \
+    && cmake -S $SDL3_TMP/src -B $SDL3_TMP/build -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DSDL_SHARED=ON \
+        -DSDL_STATIC=OFF \
+        -DSDL_TEST_LIBRARY=OFF \
+    && cmake --build $SDL3_TMP/build \
+    && cmake --install $SDL3_TMP/build \
+    && rm -rf $SDL3_TMP
+
+# Ares variables
+ARG ARES_VER="148"
+ARG ARES_REPO="https://github.com/ares-emulator/ares"
+ARG ARES_BRANCH="v$ARES_VER"
+ARG ARES_PATCH_DIR="/tmp/ares_patches"
+
+# Build and install Ares (to /usr/local). Note that we use ARES_BUILD_LOCAL=OFF
+# because we can't use processor specific optimizations in a Docker image, and
+# ARES_ENABLE_LIBRASHADER=OFF and ARES_SKIP_DEPS=ON because we don't use shaders.
+# The patch silences a warning about those shaders being unavailable.
+RUN --mount=type=bind,src=ares_patches,dst=$ARES_PATCH_DIR \
+    ARES_TMP=$(mktemp -d) \
+    && git clone --branch $ARES_BRANCH --single-branch --depth 1 $ARES_REPO $ARES_TMP/ares \
+    && cat $ARES_PATCH_DIR/*.patch \
+        | patch --quiet --forward --fuzz=0 -p1 -d $ARES_TMP/ares \
+    && cmake -S $ARES_TMP/ares -B $ARES_TMP/build -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_C_COMPILER=gcc-12 \
+        -DCMAKE_CXX_COMPILER=g++-12 \
+        -DARES_BUILD_LOCAL=OFF \
+        -DARES_ENABLE_LIBRASHADER=OFF \
+        -DARES_SKIP_DEPS=ON \
+        -DENABLE_CCACHE=OFF \
+    && cmake --build $ARES_TMP/build \
+    && cmake --install $ARES_TMP/build \
+    && rm -rf $ARES_TMP
+
+# Copy the list of runtime package dependencies to install later
+COPY --chown=root n64_runtime_deps.txt /usr/local/share/n64/n64_runtime_deps.txt

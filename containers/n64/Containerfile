@@ -1,0 +1,60 @@
+# n64/Containerfile
+
+# Copyright (c) 2026 Tim Perkins
+
+ARG BASE_IMAGE="scratch"
+ARG N64_BUILDER_IMAGE="scratch"
+FROM $N64_BUILDER_IMAGE AS n64-builder
+FROM $BASE_IMAGE
+
+# Set shell to Bash with better error flags
+SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
+
+# Ensure root user
+USER root
+WORKDIR /
+
+# Make sure we don't get prompted
+ARG DEBIAN_FRONTEND="noninteractive"
+ARG TERM="dumb"
+
+# Install the N64 toolchain, Libdragon, and Tiny3D by copying them
+COPY --from=n64-builder /opt/libdragon /opt/libdragon
+
+# Install Ares and SDL3 by copying them
+COPY --from=n64-builder /usr/local /usr/local
+
+# Install all the runtime dependencies
+RUN apt-get update \
+    && sed -e "s/[[:space:]]*#.*//" -e "/^[[:space:]]*$/d" \
+        /usr/local/share/n64/n64_runtime_deps.txt \
+        | xargs apt-get install -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install the Vulkan drivers, which the Ares N64 core requires, plus the tools
+# to diagnose them. Mesa includes Lavapipe, named lvp, as a software fallback.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        mesa-vulkan-drivers \
+        vulkan-tools \
+    && rm -rf /var/lib/apt/lists/*
+
+# Must be set for N64 tools
+ENV N64_INST="/opt/libdragon"
+ENV PATH=$PATH:$N64_INST/bin
+
+# SDL typically uses udev to find gamepads, but we don't want to do that inside
+# a Docker container. Therefore, we disable it and use the fallback.
+ENV SDL_JOYSTICK_DISABLE_UDEV=1
+
+# Add a volume for Ares settings (controller mappings, etc)
+ENV VOL_ARES_DIR="$VOLS_DIR/ares"
+
+# Create a link to put this in the "expected" place
+RUN install -d -m 755 -o $DEV_USER_UID -g $DEV_USER_GID $VOL_ARES_DIR \
+    && ln -s $VOL_ARES_DIR $DEV_USER_HOME/.local/share/ares \
+    && chown -h $DEV_USER_UID:$DEV_USER_GID $DEV_USER_HOME/.local/share/ares
+
+# Switch to non-root user
+USER $DEV_USER
+WORKDIR $DEV_USER_HOME

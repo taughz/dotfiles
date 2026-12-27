@@ -1,0 +1,15 @@
+# These are runtime dependencies for our Ares built from source. The exact
+# dependencies will depend on the version of Ares and the build flags used.
+# This list was determined experimentally, by first installing Ares with no
+# dependencies, then inspecting which libraries were missing with 'ldd'.
+
+libao4
+libasound2
+libgl1
+libgtk-3-0
+libopenal1
+libopengl0
+libpulse0
+libvulkan1
+libxss1
+libxtst6
