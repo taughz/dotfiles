@@ -55,6 +55,22 @@ RUN install -d -m 755 -o $DEV_USER_UID -g $DEV_USER_GID $VOL_ARES_DIR \
     && ln -s $VOL_ARES_DIR $DEV_USER_HOME/.local/share/ares \
     && chown -h $DEV_USER_UID:$DEV_USER_GID $DEV_USER_HOME/.local/share/ares
 
+# SummerCart64 deployer variables
+ARG SC64_VER="2.20.2"
+ARG SC64_REPO_URL="https://github.com/Polprzewodnikowy/SummerCart64"
+ARG SC64_URL="$SC64_REPO_URL/releases/download/v$SC64_VER/sc64-deployer-linux-v$SC64_VER.tar.gz"
+ARG SC64_SHA256SUM="0e77bd1f4ab64bdf8f1897ebceb7752b3d9a6572b090320245897221e93e14fc"
+ARG SC64_FILE="/usr/local/bin/sc64deployer"
+
+# Install the SummerCart64 deployer
+RUN SC64_TAR_TMP=$(mktemp) \
+    && SC64_TMP=$(mktemp) \
+    && curl -fL -o $SC64_TAR_TMP "$SC64_URL" \
+    && (echo "$SC64_SHA256SUM  $SC64_TAR_TMP" | sha256sum --quiet -c -) \
+    && tar -xzOf $SC64_TAR_TMP sc64deployer > $SC64_TMP \
+    && install -m 755 $SC64_TMP $SC64_FILE \
+    && rm -f $SC64_TAR_TMP $SC64_TMP
+
 # Switch to non-root user
 USER $DEV_USER
 WORKDIR $DEV_USER_HOME

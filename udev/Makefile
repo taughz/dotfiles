@@ -19,6 +19,8 @@ TAUGHZ_RULE_SRC := 99-taughz-nodes.rules
 TAUGHZ_RULE := /etc/udev/rules.d/99-taughz-nodes.rules
 M64_RULE_SRC := 50-m64-usb-access.rules
 M64_RULE := /etc/udev/rules.d/50-m64-usb-access.rules
+SC64_RULE_SRC := 50-sc64-usb-access.rules
+SC64_RULE := /etc/udev/rules.d/50-sc64-usb-access.rules
 
 .PHONY: all
 all:
@@ -34,12 +36,14 @@ check_root:
 # Creates the device node directories now, not just at the next boot. Triggers
 # the rules after loading them, so devices already plugged in are covered.
 .PHONY: install
-install: check_root $(TAUGHZ_HELPER_SRC) $(TAUGHZ_TMPFILES_SRC) $(TAUGHZ_RULE_SRC) $(M64_RULE_SRC)
+install: check_root $(TAUGHZ_HELPER_SRC) $(TAUGHZ_TMPFILES_SRC) $(TAUGHZ_RULE_SRC) $(M64_RULE_SRC) \
+         $(SC64_RULE_SRC)
 > install -D -m 755 $(TAUGHZ_HELPER_SRC) $(TAUGHZ_HELPER)
 > install -D -m 644 $(TAUGHZ_TMPFILES_SRC) $(TAUGHZ_TMPFILES)
 > systemd-tmpfiles --create $(TAUGHZ_TMPFILES)
 > install -D -m 644 $(TAUGHZ_RULE_SRC) $(TAUGHZ_RULE)
 > install -D -m 644 $(M64_RULE_SRC) $(M64_RULE)
+> install -D -m 644 $(SC64_RULE_SRC) $(SC64_RULE)
 > udevadm control --reload-rules
 > udevadm trigger --subsystem-match=input --action=add
 > udevadm trigger --subsystem-match=usb --action=add

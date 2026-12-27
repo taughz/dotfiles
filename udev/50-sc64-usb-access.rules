@@ -1,0 +1,10 @@
+# /etc/udev/rules.d/50-sc64-usb-access.rules
+
+# This rule gives the user raw USB access to the SummerCart64 flashcart. The
+# deployer uses raw USB, as opposed to serial communication. The device IDs are
+# generic for the FTDI FT232H, so we also match the product to `SC64`.
+#
+# We use the number 50 so this rule gets sorted before `73-seat-late.rules`,
+# which is what converts the `uaccess` tag into actual user access.
+
+SUBSYSTEM=="usb", ATTRS{idVendor}=="0403", ATTRS{idProduct}=="6014", ATTRS{product}=="SC64", TAG+="uaccess", ENV{TAUGHZ_DEVICE}="1"
