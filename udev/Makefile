@@ -11,12 +11,12 @@ ifeq ($(origin .RECIPEPREFIX), undefined)
 endif
 .RECIPEPREFIX = >
 
-JOYSTICK_HELPER_SRC := joystick-nodes.sh
-JOYSTICK_HELPER := /usr/local/lib/udev/joystick-nodes
-JOYSTICK_TMPFILES_SRC := joystick-nodes.tmpfiles.conf
-JOYSTICK_TMPFILES := /etc/tmpfiles.d/joystick-nodes.conf
-JOYSTICK_RULE_SRC := 99-joystick-nodes.rules
-JOYSTICK_RULE := /etc/udev/rules.d/99-joystick-nodes.rules
+TAUGHZ_HELPER_SRC := taughz-nodes.sh
+TAUGHZ_HELPER := /usr/local/lib/udev/taughz-nodes
+TAUGHZ_TMPFILES_SRC := taughz-nodes.tmpfiles.conf
+TAUGHZ_TMPFILES := /etc/tmpfiles.d/taughz-nodes.conf
+TAUGHZ_RULE_SRC := 99-taughz-nodes.rules
+TAUGHZ_RULE := /etc/udev/rules.d/99-taughz-nodes.rules
 M64_RULE_SRC := 50-m64-usb-access.rules
 M64_RULE := /etc/udev/rules.d/50-m64-usb-access.rules
 
@@ -31,14 +31,14 @@ check_root:
 >     exit 1
 > fi
 
-# Creates the joystick node directory now, not just at the next boot. Triggers
+# Creates the device node directories now, not just at the next boot. Triggers
 # the rules after loading them, so devices already plugged in are covered.
 .PHONY: install
-install: check_root $(JOYSTICK_HELPER_SRC) $(JOYSTICK_TMPFILES_SRC) $(JOYSTICK_RULE_SRC) $(M64_RULE_SRC)
-> install -D -m 755 $(JOYSTICK_HELPER_SRC) $(JOYSTICK_HELPER)
-> install -D -m 644 $(JOYSTICK_TMPFILES_SRC) $(JOYSTICK_TMPFILES)
-> systemd-tmpfiles --prefix=/dev/input --create
-> install -D -m 644 $(JOYSTICK_RULE_SRC) $(JOYSTICK_RULE)
+install: check_root $(TAUGHZ_HELPER_SRC) $(TAUGHZ_TMPFILES_SRC) $(TAUGHZ_RULE_SRC) $(M64_RULE_SRC)
+> install -D -m 755 $(TAUGHZ_HELPER_SRC) $(TAUGHZ_HELPER)
+> install -D -m 644 $(TAUGHZ_TMPFILES_SRC) $(TAUGHZ_TMPFILES)
+> systemd-tmpfiles --create $(TAUGHZ_TMPFILES)
+> install -D -m 644 $(TAUGHZ_RULE_SRC) $(TAUGHZ_RULE)
 > install -D -m 644 $(M64_RULE_SRC) $(M64_RULE)
 > udevadm control --reload-rules
 > udevadm trigger --subsystem-match=input --action=add

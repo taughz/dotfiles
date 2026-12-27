@@ -38,13 +38,16 @@ PULSE_SOCKET="$PULSE_DIR/native"
 AVAHI_DIR="/run/avahi-daemon"
 AVAHI_SOCKET="$AVAHI_DIR/socket"
 
+# The host directory of device nodes allowed into the container, by kind
+TAUGHZ_DEV_DIR="/dev/taughz"
+
 # Usage: show_usage
 #
 # Prints help message for this script.
 function show_usage() {
     cat <<EOF >&2
 Usage: $(basename "$0") [-t | --tag TAG] [-p | --projects [DIR]] [-z | --tz]
-            [-P | --privileged] [-h | --help]
+            [-P | --privileged] [-D | --devices] [-h | --help]
 
 Run the Taughz development container.
 
@@ -52,6 +55,7 @@ Run the Taughz development container.
     -p | --projects [DIR]   Bind mount projects directory
     -z | --tz               Use the host timezone
     -P | --privileged       Run the container in privileged mode
+    -D | --devices          Bind mount all host devices
     -h | --help             Display this help message
 EOF
 }
@@ -160,12 +164,32 @@ function make_xauth_file() {
     fi
 }
 
+# Usage: add_group_flags GROUP FLAGS_REF
+#
+# Adds flags for the given GROUP to FLAGS_REF. The flags assume the use of
+# environment variables named `FIXED_<GROUP>_GID`, which are used later in the
+# entry point. If the group does not exist, this function does nothing.
+function add_group_flags() {
+    local group="$1"
+    local -n _flags=$2
+    local gid
+    gid=$(getent group $group | cut -d : -f 3 | head -n 1 || true)
+    if [ ${gid:-0} -eq 0 ]; then
+        return 0
+    fi
+    _flags+=(--group-add "$gid")
+    if [ $fixed_user -ne 0 ]; then
+        _flags+=(--env "FIXED_${group^^}_GID=$gid")
+    fi
+}
+
 # Default options
 target_tag=$DEFAULT_TARGET_TAG
 mount_projects=0
 projects_dir=$DEFAULT_PROJECTS_DIR
 use_tz=0
 privileged=0
+mount_devices=0
 
 # Convert long options to short options, preserving order
 for arg in "$@"; do
@@ -174,6 +198,7 @@ for arg in "$@"; do
         "--projects") set -- "$@" "-p";;
         "--tz") set -- "$@" "-z";;
         "--privileged") set -- "$@" "-P";;
+        "--devices") set -- "$@" "-D";;
         "--help") set -- "$@" "-h";;
         *) set -- "$@" "$arg";;
     esac
@@ -181,7 +206,7 @@ for arg in "$@"; do
 done
 
 # Parse short options using getopts
-while getopts "t:pzPh" arg &> /dev/null; do
+while getopts "t:pzPDh" arg &> /dev/null; do
     case "$arg" in
         "t") target_tag=$OPTARG;;
         "p")
@@ -193,6 +218,7 @@ while getopts "t:pzPh" arg &> /dev/null; do
             fi;;
         "z") use_tz=1;;
         "P") privileged=1;;
+        "D") mount_devices=1;;
         "h") show_usage; exit 0;;
         "?") show_usage; exit 1;;
     esac
@@ -213,6 +239,12 @@ TARGET_IMAGE="$IMAGE_REPO:$target_tag"
 # Check projects directory
 if [ $mount_projects -ne 0 -a ! -d "$projects_dir" ]; then
     echo "ERROR: Projects directory must exist: $projects_dir" >&2
+    exit 1
+fi
+
+# Check privileged mode for the devices
+if [ $mount_devices -ne 0 -a $privileged -eq 0 ]; then
+    echo "ERROR: Mounting the host devices requires privileged mode!" >&2
     exit 1
 fi
 
@@ -443,9 +475,8 @@ fi
 gpu_flags=()
 if [ -d /dev/dri ]; then
     gpu_flags+=(--device /dev/dri)
-    for gid in $(stat -c '%g' /dev/dri/card* /dev/dri/renderD* 2> /dev/null | sort -u || true); do
-        gpu_flags+=(--group-add "$gid")
-    done
+    add_group_flags video gpu_flags
+    add_group_flags render gpu_flags
 fi
 
 # If necessary, use the NVIDIA Container Toolkit to injects the driver into the container
@@ -458,8 +489,33 @@ if [ -e /proc/driver/nvidia/version ]; then
     fi
 fi
 
+# By default, mount the allowed subset of devices, assuming that's been
+# configured on the host. When running privileged, the special devices flag must
+# be given to mount all devices, otherwise even privileged containers get the
+# subset of devices. Mounting all devices overrides the typical Docker devices.
+device_flags=()
+if [ $mount_devices -ne 0 ]; then
+    # Use bind mounts to support plugging and replugging devices
+    device_flags+=(--mount "type=bind,src=/dev,dst=/dev")
+else
+    for dev_ent in input:/dev/input:13 usb:/dev/bus/usb:189; do
+        IFS=: read -r dev_kind dev_dst dev_major <<< "$dev_ent"
+        [ -d "$TAUGHZ_DEV_DIR/$dev_kind" ] || continue
+        # Use bind mounts to support plugging and replugging devices
+        device_flags+=(--mount "type=bind,src=$TAUGHZ_DEV_DIR/$dev_kind,dst=$dev_dst,readonly")
+        device_flags+=(--device-cgroup-rule "c $dev_major:* rmw")
+    done
+    # The cgroup rules are overly permissive, for example, allowing keyboard
+    # access when we only intend joystick access, therefore we want to disable
+    # device node creation to limit the container to only the mounted devices
+    if [ ${#device_flags[@]} -ne 0 -a $privileged -eq 0 ]; then
+        device_flags+=(--cap-drop MKNOD)
+    fi
+fi
+add_group_flags plugdev device_flags
+
 echo_cmd docker run --rm --tty --interactive --network=host --env "TERM=$TERM" \
-    "${privileged_flags[@]}" "${gpu_flags[@]}" "${fixed_user_flags[@]}" \
+    "${privileged_flags[@]}" "${gpu_flags[@]}" "${device_flags[@]}" "${fixed_user_flags[@]}" \
     "${display_flags[@]}" "${audio_flags[@]}" "${mdns_flags[@]}" "${SSH_FLAGS[@]}" \
     "${GPG_FLAGS[@]}" "${PASS_FLAGS[@]}" "${GIT_FLAGS[@]}" "${GH_FLAGS[@]}" "${XPRA_FLAGS[@]}" \
     "${CLAUDE_FLAGS[@]}" "${COPILOT_FLAGS[@]}" "${BAZEL_FLAGS[@]}" "${PIP_FLAGS[@]}" \

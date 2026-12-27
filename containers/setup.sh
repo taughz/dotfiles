@@ -40,6 +40,8 @@ NVIDIA_KEY_URL="https://nvidia.github.io/libnvidia-container/gpgkey"
 NVIDIA_KEY_FILE="/usr/share/keyrings/nvidia-container-toolkit-keyring.gpg"
 NVIDIA_REPO_FILE="/etc/apt/sources.list.d/nvidia-container-toolkit.list"
 
+TAUGHZ_DEV_DIR="/dev/taughz"
+
 # Check for root
 if [ $(id -u) -eq 0 ]; then
     echo "ERROR: Do not run this script as root!" >&2
@@ -138,6 +140,11 @@ fi
 
 if [ $added_docker_group -ne 0 ]; then
     echo "WARNING: User was added to the 'docker' group, please log out!" >&2
+fi
+
+# The device node directory is managed by the udev rules
+if [ ! -d "$TAUGHZ_DEV_DIR" ]; then
+    echo "WARNING: Missing '$TAUGHZ_DEV_DIR', run 'sudo make install' in 'udev'!" >&2
 fi
 
 exit 0

@@ -8,5 +8,5 @@
 # We use the number 50 so this rule gets sorted before `73-seat-late.rules`,
 # which is what converts the `uaccess` tag into actual user access.
 
-ACTION=="add", SUBSYSTEM=="usb", ATTRS{idVendor}=="374e", ATTRS{idProduct}=="0110|0111", TAG+="uaccess"
-ACTION=="add", SUBSYSTEM=="usb", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="df11", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTRS{idVendor}=="374e", ATTRS{idProduct}=="0110|0111", TAG+="uaccess", ENV{TAUGHZ_DEVICE}="1"
+SUBSYSTEM=="usb", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="df11", TAG+="uaccess", ENV{TAUGHZ_DEVICE}="1"

@@ -1,0 +1,20 @@
+# /etc/udev/rules.d/99-taughz-nodes.rules
+
+# Maintain a directory of device nodes for the Taughz container. The
+# subdirectories, such as `input` and `usb`, are available to be bind mounted,
+# so hotplugging devices will work as expected, and only the approved devices
+# are available. Other rules opt in to this process by setting the
+# `TAUGHZ_DEVICE` property. Joysticks are always added.
+#
+# NOTE: Rules should not match only add events, because udev will drop the
+# device properties, such as `TAUGHZ_DEVICE`, on each new event.
+#
+# We use the number 99 so this rule gets sorted after `60-input-id.rules`, which
+# is what sets the joystick property, and after the rules that allow devices.
+# The property is not set for removals, so for removals we just match all
+# devices of the known kinds, and the script takes care of it. Devices without a
+# node, like USB interfaces, are skipped.
+
+SUBSYSTEM=="input", KERNEL=="event*|js*", ENV{ID_INPUT_JOYSTICK}=="?*", ENV{TAUGHZ_DEVICE}="1"
+SUBSYSTEM=="input|usb", ENV{DEVNAME}=="?*", ENV{TAUGHZ_DEVICE}=="1", ACTION=="add", RUN+="/usr/local/lib/udev/taughz-nodes add $devnode %M %m"
+SUBSYSTEM=="input|usb", ENV{DEVNAME}=="?*", ACTION=="remove", RUN+="/usr/local/lib/udev/taughz-nodes remove $devnode"
