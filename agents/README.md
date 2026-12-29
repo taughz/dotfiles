@@ -5,6 +5,12 @@ as you. The user has no password and cannot log in, but it does have a home
 directory. It has a group of its own, and you give it access to your files with
 ACLs, so your files keep their group.
 
+Think of the agent as a coworker who can make mistakes, not as an attacker. The
+agent user keeps those mistakes away from your files, your accounts, and the
+rest of the system, and limits the damage if the agent is tricked into doing
+something. It does not stop an agent that is working against you, which could
+still find a way to run its code as you in a project that you share with it.
+
 ## Installing
 
 To create the user, and install the scripts and tools, use the following
@@ -19,11 +25,17 @@ The lockdown matters. Without it, the agent can read anything in your home
 directory that everyone can read. Afterwards, `~/Projects` is the only thing in
 your home directory that the agent can access. Use `./lockdown.sh --dry-run` to
 see the changes first. The file system must support ACLs, which the lockdown
-checks first.
+checks first. It cannot change anything that belongs to someone else, such as a
+directory that Docker created as root, so it warns about those instead.
 
 The lockdown also sets default ACLs, which take the place of your umask, so new
 files in your home directory are private. Files that you move keep their old
 permissions, so run it again if you move something into your home directory.
+
+New files in `~/Projects` are the exception: the agent can read them, whatever
+your umask is. Keep secrets such as tokens somewhere else. The lockdown closes
+files at the top of `~/Projects` with `TOKEN` or `PYPIRC` in their names, but
+only the ones that are there when it runs.
 
 The versions of Claude and Copilot are pinned in `install_tools.sh`. To upgrade,
 change the version and checksum, and then install again.
@@ -78,11 +90,6 @@ to you even in a shared project. To open them, run `agent-share` again.
 Git directories are read-only for the agent, because Git hooks and config run as
 you. If you create or clone a repository inside a shared project, run
 `agent-share` again to protect it.
-
-This does not stop a determined agent. It can still move the Git directory aside
-and put a fake one in its place, made from one of your directories, and then
-its config runs the next time you use Git there. Use `agent-clone` when that
-matters.
 
 Be sure to review changes before you run anything from a project that the agent
 can edit, such as a Makefile or a script. That includes committing, if the
@@ -175,7 +182,8 @@ following command:
 agent-claim ~/Projects/my_project
 ```
 
-This asks for your sudo password. It skips Git directories that the agent
+This asks for your sudo password. The files get your group too, so the agent
+cannot keep access through its group. It skips Git directories that the agent
 created, because Git trusts the hooks and config in a repository that you own.
 Check those first, and then use the `--git` option, which also removes the
 agent's write access to them.
@@ -190,9 +198,10 @@ agent-status
 ```
 
 This checks what the agent can really write to in `~/Projects`, no matter how it
-got access. It also warns about Git directories that are not protected, such as
-after you clone a repository inside a shared project. For each clone, it shows
-commits that you have not fetched, and uncommitted changes.
+got access. That includes files that it owns but made read-only, since it can
+make them writable again. It also warns about Git directories that are not
+protected, such as after you clone a repository inside a shared project. For
+each clone, it shows commits that you have not fetched, and uncommitted changes.
 
 ## Instructions
 
@@ -230,6 +239,10 @@ The agent user limits what the agent can reach, but it is not a sandbox:
   example after `xhost +local:`. Check that `xhost` lists only you.
 - It cannot use cron or at, but it can leave processes running after it exits.
   To stop them all, use `as-agent pkill -u agent`.
+- It can read anything outside your home directory that everyone can read, such
+  as files in `/tmp` or on other disks.
+- It can see the command lines of all processes, including yours, so do not put
+  secrets in them.
 
 ## I Can Haz
 

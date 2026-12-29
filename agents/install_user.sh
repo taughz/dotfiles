@@ -65,6 +65,11 @@ if [ "$main_user" = "root" ]; then
     exit 1
 fi
 
+if ! command -v setfacl &> /dev/null; then
+    err_echo "The command 'setfacl' must be in PATH!"
+    exit 1
+fi
+
 # The password of a new user is locked
 if id $AGENT_USER &> /dev/null; then
     usermod --shell $AGENT_SHELL $AGENT_USER

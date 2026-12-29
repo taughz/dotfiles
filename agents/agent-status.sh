@@ -99,7 +99,8 @@ function show_share() {
     printf '    %q (%d files owned by the agent)\n' "$dir" ${#agent_files}
 
     local -a args_git=(-name .git -user $AGENT_USER -prune)
-    args_git+=(-o '(' -path '*/.git' -o -path '*/.git/*' ')' ! -type l -writable -print -prune)
+    args_git+=(-o '(' -path '*/.git' -o -path '*/.git/*' ')' ! -type l)
+    args_git+=('(' -writable -o -user $AGENT_USER ')' -print -prune)
     local find_out; find_out=$(agent_find $dir "${args_git[@]}")
     if [ -z "$find_out" ]; then
         return 0
@@ -108,7 +109,7 @@ function show_share() {
     local -a git_dirs; readarray -t git_dirs <<< "$find_out"
     local git_dir
     for git_dir in "${git_dirs[@]}"; do
-        warn_echo "The agent can write to a Git directory: $(printf '%q' "$git_dir")"
+        warn_echo "The agent can change a Git directory: $(printf '%q' "$git_dir")"
     done
     echo "Check the config and hooks, then use 'agent-claim --git' and 'agent-share'" >&2
 }
@@ -116,10 +117,11 @@ function show_share() {
 # Usage: show_shares PROJECTS_DIR
 #
 # Prints everything that the agent can write to. Files that the agent owns, in
-# projects that are not shared, are only counted.
+# projects that are not shared, are only counted. They count even when they are
+# read-only, since the agent can change that.
 function show_shares() {
     local projects_dir=$1
-    local -a args_find=(! -type l -writable)
+    local -a args_find=(! -type l '(' -writable -o -user $AGENT_USER ')')
     args_find+=('(' -type d ! -user $AGENT_USER -printf 'share %p\n' -o -printf 'file %p\n' ')')
     local find_out; find_out=$(agent_find $projects_dir "${args_find[@]}" -prune)
     if [ -z "$find_out" ]; then
@@ -136,7 +138,7 @@ function show_shares() {
         esac
     done
     if [ ${#files[@]} -ne 0 ]; then
-        warn_echo "The agent can write to ${#files[@]} other files, such as:"
+        warn_echo "The agent owns or can write to ${#files[@]} other files, such as:"
         printf '    %q\n' "${files[@]:0:5}" >&2
         echo "Claim any that it owns with 'agent-claim', then use 'agent-share --revoke'" >&2
     fi

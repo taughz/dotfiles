@@ -40,6 +40,14 @@ function err_echo() {
     echo "$@" >&2
 }
 
+# Usage: warn_echo ARGS
+#
+# Same as echo, but for warning messages.
+function warn_echo() {
+    echo -n "WARNING: " >&2
+    echo "$@" >&2
+}
+
 # Usage: match_opt_b SHORT_OPT LONG_OPT CUR_ARG VALUE_REF REPLACE_ARG_REF
 #
 # Match an boolean option argument. SHORT_OPT should take the form '-o' or else
@@ -196,6 +204,13 @@ change_mode go-rwx $dry_run $HOME -mindepth 1 -maxdepth 1 ! -path $PROJECTS_DIR 
 change_mode go-w $dry_run $HOME -maxdepth 0 -perm /022
 set_acl u:$AGENT_USER:--x $dry_run $HOME
 set_default_acl u::rwx,g::---,o::--- $dry_run $HOME -maxdepth 0
+
+args_others=($HOME -mindepth 1 -maxdepth 1 ! -path $PROJECTS_DIR ! -user $(id -u))
+others=$(find "${args_others[@]}" ! -type l -perm /007 -print)
+if [ -n "$others" ]; then
+    warn_echo "These belong to someone else, so the agent can still access them:"
+    printf '%s\n' "$others" >&2
+fi
 
 # Write access here would allow replacing a whole project. Nothing below should
 # be writable by everyone, since that includes the agent.

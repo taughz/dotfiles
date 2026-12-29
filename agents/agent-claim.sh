@@ -18,8 +18,9 @@ function show_usage() {
 Usage: $(basename "$0") [-g | --git] [-h | --help] DIR
 
 Take ownership of the files that the agent user created in DIR, which must be
-inside '$PROJECTS_DIR'. The permissions and ACLs stay the same, so a shared
-project is still shared. This uses sudo, so it may ask for your password.
+inside '$PROJECTS_DIR'. They get your group as well, but the permissions and
+ACLs stay the same, so a shared project is still shared. This uses sudo, so it
+may ask for your password.
 
 Git directories that the agent owns are skipped. Git refuses to use them as you,
 because their hooks and config would run as you.
@@ -81,8 +82,8 @@ function match_opt_b() {
 function revoke_agent() {
     local dir=$1
     local default_users; default_users="d:u:$AGENT_USER,d:u:$(id -u)"
-    find $dir -user $(id -u) ! -type l -exec setfacl -x u:$AGENT_USER {} +
-    find $dir -user $(id -u) -type d -exec setfacl -x $default_users {} +
+    find $dir -ignore_readdir_race -user $(id -u) ! -type l -exec setfacl -x u:$AGENT_USER {} +
+    find $dir -ignore_readdir_race -user $(id -u) -type d -exec setfacl -x $default_users {} +
 }
 
 # Default options
@@ -141,8 +142,9 @@ esac
 
 args_skip=()
 if [ $claim_git -eq 0 ]; then
-    args_skip=(-name .git -user $AGENT_USER -prune -o)
-    skipped=$(sudo find $project_dir -name .git -user $AGENT_USER -prune -print)
+    args_agent_git=(-name .git -user $AGENT_USER -prune)
+    args_skip=("${args_agent_git[@]}" -o)
+    skipped=$(sudo find $project_dir -ignore_readdir_race "${args_agent_git[@]}" -print)
     if [ -n "$skipped" ]; then
         warn_echo "Skipped Git directories that the agent owns:"
         printf '%s\n' "$skipped" >&2
@@ -151,9 +153,10 @@ if [ $claim_git -eq 0 ]; then
 fi
 
 # The agent can change the project while this runs, so this only takes files that
-# the agent owns, and never follows symlinks, even in the middle of a path
-args_find=($project_dir "${args_skip[@]}" -user $AGENT_USER -printf '.')
-args_find+=(-execdir chown --no-dereference --from=$AGENT_USER $(id -u) {} +)
+# the agent owns, and never follows symlinks, even in the middle of a path. The
+# group changes too, or the agent could still write to files with group write.
+args_find=($project_dir -ignore_readdir_race "${args_skip[@]}" -user $AGENT_USER -printf '.')
+args_find+=(-execdir chown --no-dereference --from=$AGENT_USER $(id -u):$(id -g) {} +)
 claimed=$(sudo find "${args_find[@]}" | wc -c)
 
 echo "Claimed: $project_dir ($claimed files)" >&2
@@ -161,7 +164,7 @@ echo "Claimed: $project_dir ($claimed files)" >&2
 # The claimed files keep their ACLs, which would still let the agent edit hooks
 # and config that now run as the main user
 if [ $claim_git -ne 0 ]; then
-    find_out=$(sudo find $project_dir -name .git -prune -print)
+    find_out=$(sudo find $project_dir -ignore_readdir_race -name .git -prune -print)
     git_dirs=()
     if [ -n "$find_out" ]; then
         readarray -t git_dirs <<< "$find_out"
