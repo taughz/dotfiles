@@ -5,12 +5,6 @@ as you. The user has no password and cannot log in, but it does have a home
 directory. It has a group of its own, and you give it access to your files with
 ACLs, so your files keep their group.
 
-Think of the agent as a coworker who can make mistakes, not as an attacker. The
-agent user keeps those mistakes away from your files, your accounts, and the
-rest of the system, and limits the damage if the agent is tricked into doing
-something. It does not stop an agent that is working against you, which could
-still find a way to run its code as you in a project that you share with it.
-
 ## Installing
 
 To create the user, and install the scripts and tools, use the following
