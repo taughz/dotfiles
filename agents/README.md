@@ -143,6 +143,21 @@ These run Git as the agent on its side, so nothing in the clone runs as you. For
 the same reason, Git refuses to run as you inside the clone. Do not add it to
 `safe.directory`, use `as-agent --clone git` instead.
 
+To get the agent's uncommitted changes, so that neither of you has to commit,
+use the following command in your repository:
+
+```sh
+agent-pull
+```
+
+This applies the changes in the clone's working tree to yours, as a merge, and
+leaves your index alone. Each pull only brings the changes since the last one,
+so you can keep editing what you pulled, and only lines that you both changed
+get conflict markers. The agent does not see your edits in its clone, so if you
+change something that it is still working on, tell it, since it can read your
+project. To apply everything again, for example after you throw away what you
+pulled, use `agent-pull --all`.
+
 For a large repository, use `--shared` to use your Git objects instead of
 copying them. The clone can break if you delete commits that it still needs,
 such as with `git gc` after a rebase. To make more than one clone, give each a
@@ -158,6 +173,7 @@ check that nothing is left:
 
 ```sh
 git remote remove agent
+git update-ref -d refs/agent-pull/agent
 as-agent rm -rf /home/agent/Projects/my_project
 ```
 
