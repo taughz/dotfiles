@@ -139,16 +139,20 @@ To get the agent's uncommitted changes, so that neither of you has to commit,
 use the following command in your repository:
 
 ```sh
-agent-pull
+agent-sync
 ```
 
 This applies the changes in the clone's working tree to yours, as a merge, and
-leaves your index alone. Each pull only brings the changes since the last one,
+leaves your index alone. Each sync only brings the changes since the last one,
 so you can keep editing what you pulled, and only lines that you both changed
-get conflict markers. The agent does not see your edits in its clone, so if you
-change something that it is still working on, tell it, since it can read your
-project. To apply everything again, for example after you throw away what you
-pulled, use `agent-pull --all`.
+get conflict markers. To apply everything again, for example after you throw
+away what you pulled, use `agent-sync --all`.
+
+The agent runs the same command in its clone to get your uncommitted changes.
+Run it in the agent's session as `! agent-sync`, or ask the agent to run it.
+Either way, the agent sees a diff of only the changes that you made, so it does
+not mistake its own code in your tree for yours. Each side keeps track of what
+the other already has, so neither gets back the changes that it sent.
 
 For a large repository, use `--shared` to use your Git objects instead of
 copying them. The clone can break if you delete commits that it still needs,
@@ -165,7 +169,6 @@ check that nothing is left:
 
 ```sh
 git remote remove agent
-git update-ref -d refs/agent-pull/agent
 as-agent rm -rf /home/agent/Projects/my_project
 ```
 

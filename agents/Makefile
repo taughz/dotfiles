@@ -21,8 +21,8 @@ AGENT_CLAIM_SRC := agent-claim.sh
 AGENT_CLAIM := /usr/local/bin/agent-claim
 AGENT_STATUS_SRC := agent-status.sh
 AGENT_STATUS := /usr/local/bin/agent-status
-AGENT_PULL_SRC := agent-pull.sh
-AGENT_PULL := /usr/local/bin/agent-pull
+AGENT_SYNC_SRC := agent-sync.sh
+AGENT_SYNC := /usr/local/bin/agent-sync
 SUDOERS_SRC := as-agent.sudoers.in
 SUDOERS := /etc/sudoers.d/as-agent
 INSTALL_USER := install_user.sh
@@ -52,13 +52,13 @@ install_user: check_root $(INSTALL_USER)
 # A broken sudoers file can disable sudo entirely, so check it before installing
 .PHONY: install_scripts
 install_scripts: install_user $(AS_AGENT_SRC) $(AGENT_SHARE_SRC) $(AGENT_CLONE_SRC)
-install_scripts: $(AGENT_CLAIM_SRC) $(AGENT_STATUS_SRC) $(AGENT_PULL_SRC) $(SUDOERS_SRC)
+install_scripts: $(AGENT_CLAIM_SRC) $(AGENT_STATUS_SRC) $(AGENT_SYNC_SRC) $(SUDOERS_SRC)
 > install -D -m 755 $(AS_AGENT_SRC) $(AS_AGENT)
 > install -D -m 755 $(AGENT_SHARE_SRC) $(AGENT_SHARE)
 > install -D -m 755 $(AGENT_CLONE_SRC) $(AGENT_CLONE)
 > install -D -m 755 $(AGENT_CLAIM_SRC) $(AGENT_CLAIM)
 > install -D -m 755 $(AGENT_STATUS_SRC) $(AGENT_STATUS)
-> install -D -m 755 $(AGENT_PULL_SRC) $(AGENT_PULL)
+> install -D -m 755 $(AGENT_SYNC_SRC) $(AGENT_SYNC)
 > sudoers_tmp=$$(mktemp)
 > trap 'rm -f "$$sudoers_tmp"' EXIT
 > sed "s/@MAIN_USER@/$$SUDO_USER/" $(SUDOERS_SRC) > "$$sudoers_tmp"
