@@ -23,9 +23,9 @@ Usage: $(basename "$0") [-r | --revoke] [-h | --help] DIR
 
 Share a project in '$PROJECTS_DIR' with the agent user, by giving it write
 access with ACLs. Default ACLs do the same for new files, and let you edit the
-files that the agent creates. Files that others cannot read are left alone. Git
-directories stay read-only for the agent, because hooks and Git config run as
-you.
+files that the agent creates. Files that others cannot read are left alone, and
+so are directories that are closed to you. Git directories stay read-only for
+the agent, because hooks and Git config run as you.
 
     -r | --revoke               Remove the agent's write access again
     -h | --help                 Display this help message
@@ -107,6 +107,17 @@ function overlaps() {
     return 1
 }
 
+# Usage: find_open DIR FIND_ARG...
+#
+# Runs find, without going into directories that are closed to the user, since
+# those would be errors. They can belong to someone else, such as a database
+# directory that a container created.
+function find_open() {
+    local dir=$1
+    shift
+    find $dir -ignore_readdir_race '(' "$@" ')' , -type d ! '(' -readable -executable ')' -prune
+}
+
 # Usage: open_agent_files DIR
 #
 # Gives the user access to everything in the directory that the agent owns. Some
@@ -129,21 +140,24 @@ function open_agent_files() {
 function allow_write() {
     local dir=$1
     local default_acl; default_acl="u::rwx,u:$AGENT_USER:rwx,u:$(id -u):rwx,g::r-x,o::r-x"
-    find $dir -ignore_readdir_race -name .git -prune -o -user $(id -u) ! -type l -perm -u+w \
-        -perm -o+r -exec setfacl -m u:$AGENT_USER:rwX {} +
-    find $dir -ignore_readdir_race -name .git -prune -o -user $(id -u) -type d -perm -o+r \
+    find_open $dir -name .git -prune -o -user $(id -u) ! -type l -perm -u+w -perm -o+r \
+        -exec setfacl -m u:$AGENT_USER:rwX {} +
+    find_open $dir -name .git -prune -o -user $(id -u) -type d -perm -o+r \
         -exec setfacl -d -m $default_acl {} +
 }
 
 # Usage: revoke_agent DIR
 #
 # Removes the ACL entries that let the agent write to everything in the
-# directory that the user owns, and the default ACL entries for new files.
+# directory that the user owns, and the default ACL entries for new files. A
+# failure does not stop it, so it removes as much as it can.
 function revoke_agent() {
     local dir=$1
     local default_users; default_users="d:u:$AGENT_USER,d:u:$(id -u)"
-    find $dir -ignore_readdir_race -user $(id -u) ! -type l -exec setfacl -x u:$AGENT_USER {} +
-    find $dir -ignore_readdir_race -user $(id -u) -type d -exec setfacl -x $default_users {} +
+    local status=0
+    find_open $dir -user $(id -u) ! -type l -exec setfacl -x u:$AGENT_USER {} + || status=1
+    find_open $dir -user $(id -u) -type d -exec setfacl -x $default_users {} + || status=1
+    return $status
 }
 
 # Default options
@@ -209,15 +223,14 @@ open_agent_files $project_dir
 args_closed=(-type d ! '(' -readable -executable ')' -print -prune)
 closed_dirs=$(find $project_dir -ignore_readdir_race "${args_closed[@]}")
 if [ -n "$closed_dirs" ]; then
-    err_echo "These directories are closed to you, please fix their permissions first!"
+    warn_echo "These directories are closed to you, so they are skipped:"
     printf '%s\n' "$closed_dirs" >&2
-    exit 1
 fi
 
 if [ $revoke -ne 0 ]; then
     revoke_agent $project_dir
     echo "Revoked: $project_dir" >&2
-    agent_files=$(find $project_dir -ignore_readdir_race -user $AGENT_USER -printf '.')
+    agent_files=$(find_open $project_dir -user $AGENT_USER -printf '.')
     if [ -n "$agent_files" ]; then
         warn_echo "The agent owns ${#agent_files} files here, and can still change them!"
         echo "Claim them with 'agent-claim DIR', then run this again" >&2
@@ -225,8 +238,13 @@ if [ $revoke -ne 0 ]; then
     exit 0
 fi
 
-args_setup=(-path '*/agents/as-agent.sudoers.in' -print -quit)
-setup_below=$(find $project_dir -ignore_readdir_race "${args_setup[@]}")
+case $project_dir/ in
+    */.git/*)
+        err_echo "Refusing to share a Git directory, because hooks and Git config run as you!"
+        exit 1;;
+esac
+
+setup_below=$(find_open $project_dir -path '*/agents/as-agent.sudoers.in' -print -quit)
 if [ -n "$setup_below" ] || contains_agents_setup $project_dir $projects_dir; then
     err_echo "Refusing to share this repository, because you run its Makefiles as root!"
     exit 1
@@ -240,7 +258,7 @@ for protected_name in "${PROTECTED_NAMES[@]}"; do
     fi
 done
 
-find_out=$(find $project_dir -ignore_readdir_race -name .git -prune -print)
+find_out=$(find_open $project_dir -name .git -prune -print)
 git_dirs=()
 if [ -n "$find_out" ]; then
     readarray -t git_dirs <<< "$find_out"

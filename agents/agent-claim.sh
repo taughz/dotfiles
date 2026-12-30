@@ -75,15 +75,41 @@ function match_opt_b() {
     return 1
 }
 
+# Usage: find_open DIR FIND_ARG...
+#
+# Runs find, without going into directories that are closed to the user, since
+# those would be errors. They can belong to someone else, such as a database
+# directory that a container created.
+function find_open() {
+    local dir=$1
+    shift
+    find $dir -ignore_readdir_race '(' "$@" ')' , -type d ! '(' -readable -executable ')' -prune
+}
+
 # Usage: revoke_agent DIR
 #
 # Removes the ACL entries that let the agent write to everything in the
-# directory that the user owns, and the default ACL entries for new files.
+# directory that the user owns, and the default ACL entries for new files. A
+# failure does not stop it, so it removes as much as it can.
 function revoke_agent() {
     local dir=$1
     local default_users; default_users="d:u:$AGENT_USER,d:u:$(id -u)"
-    find $dir -ignore_readdir_race -user $(id -u) ! -type l -exec setfacl -x u:$AGENT_USER {} +
-    find $dir -ignore_readdir_race -user $(id -u) -type d -exec setfacl -x $default_users {} +
+    local status=0
+    find_open $dir -user $(id -u) ! -type l -exec setfacl -x u:$AGENT_USER {} + || status=1
+    find_open $dir -user $(id -u) -type d -exec setfacl -x $default_users {} + || status=1
+    return $status
+}
+
+# Usage: protect_git_dir DIR
+#
+# Removes the agent's write access to a Git directory, and write access for
+# everyone, which the agent could have given it while it owned the files.
+function protect_git_dir() {
+    local dir=$1
+    local status=0
+    revoke_agent $dir || status=1
+    find_open $dir -user $(id -u) ! -type l -perm -o+w -exec chmod o-w {} + || status=1
+    return $status
 }
 
 # Default options
@@ -157,12 +183,14 @@ fi
 # group changes too, or the agent could still write to files with group write.
 args_find=($project_dir -ignore_readdir_race "${args_skip[@]}" -user $AGENT_USER -printf '.')
 args_find+=(-execdir chown --no-dereference --from=$AGENT_USER $(id -u):$(id -g) {} +)
-claimed=$(sudo find "${args_find[@]}" | wc -c)
+claim_status=0
+claimed=$(sudo find "${args_find[@]}" | wc -c) || claim_status=1
 
 echo "Claimed: $project_dir ($claimed files)" >&2
 
-# The claimed files keep their ACLs, which would still let the agent edit hooks
-# and config that now run as the main user
+# The claimed files keep their permissions and ACLs, which would still let the
+# agent edit hooks and config that now run as the main user. This runs even when
+# the claim failed, since it may have claimed some of them.
 if [ $claim_git -ne 0 ]; then
     find_out=$(sudo find $project_dir -ignore_readdir_race -name .git -prune -print)
     git_dirs=()
@@ -170,8 +198,13 @@ if [ $claim_git -ne 0 ]; then
         readarray -t git_dirs <<< "$find_out"
     fi
     for git_dir in "${git_dirs[@]}"; do
-        revoke_agent "$git_dir"
+        protect_git_dir "$git_dir" || claim_status=1
     done
+fi
+
+if [ $claim_status -ne 0 ]; then
+    err_echo "Some files could not be changed, please run this again!"
+    exit 1
 fi
 
 exit 0

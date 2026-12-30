@@ -82,10 +82,13 @@ agent-share ~/Projects/my_project
 
 This gives the agent write access with ACLs. It sets default ACLs as well, so
 you can both edit any new files. Files that others cannot read are left alone,
-so the agent cannot read or edit them.
+so the agent cannot read or edit them. It can still delete or replace them,
+for example with `git clean -fdx`, because it can write to their directory.
 
 Some tools make private directories, such as caches, and those start out closed
-to you even in a shared project. To open them, run `agent-share` again.
+to you even in a shared project. To open them, run `agent-share` again. It skips
+directories that belong to someone else and are closed to you, such as a
+database directory that a container created.
 
 Git directories are read-only for the agent, because Git hooks and config run as
 you. If you create or clone a repository inside a shared project, run
@@ -93,7 +96,12 @@ you. If you create or clone a repository inside a shared project, run
 
 Be sure to review changes before you run anything from a project that the agent
 can edit, such as a Makefile or a script. That includes committing, if the
-project uses hooks from a tool such as pre-commit.
+project uses hooks from a tool such as pre-commit. It also includes starting
+your own Claude or Copilot there, because they load the project's settings and
+instructions, and `.claude/settings.json` can have hooks that run commands.
+
+Ignored files, such as `.venv` and `node_modules`, do not show up in `git diff`,
+but the agent can still change them, and your tests and builds run them.
 
 To stop sharing a project, take ownership of the agent's files, and then remove
 its access:
@@ -107,6 +115,9 @@ Do not share this repository. You run its Makefiles as root, so an agent that
 can edit them can become root. The same goes for `~/Projects/instructions` and
 `~/Projects/skills`, which your own Claude and Copilot load. `agent-share`
 refuses to share them, or any directory that contains them.
+
+For the same reason, do not share anything else that you install as root, such
+as I Can Haz. `agent-share` cannot tell which projects those are.
 
 ## Agent Commits
 
