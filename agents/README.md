@@ -108,10 +108,8 @@ agent-share --revoke ~/Projects/my_project
 Do not share this repository. You run its Makefiles as root, so an agent that
 can edit them can become root. The same goes for `~/Projects/instructions` and
 `~/Projects/skills`, which your own Claude and Copilot load. `agent-share`
-refuses to share them, or any directory that contains them.
-
-For the same reason, do not share anything else that you install as root.
-`agent-share` cannot tell which projects those are.
+refuses to share them, or any directory that contains them. For the same reason,
+do not share anything else that you install as root.
 
 ## Agent Commits
 
