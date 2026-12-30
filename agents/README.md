@@ -110,8 +110,8 @@ can edit them can become root. The same goes for `~/Projects/instructions` and
 `~/Projects/skills`, which your own Claude and Copilot load. `agent-share`
 refuses to share them, or any directory that contains them.
 
-For the same reason, do not share anything else that you install as root, such
-as I Can Haz. `agent-share` cannot tell which projects those are.
+For the same reason, do not share anything else that you install as root.
+`agent-share` cannot tell which projects those are.
 
 ## Agent Commits
 
@@ -264,12 +264,3 @@ The agent user limits what the agent can reach, but it is not a sandbox:
   as files in `/tmp` or on other disks.
 - It can see the command lines of all processes, including yours, so do not put
   secrets in them.
-
-## I Can Haz
-
-To let the agent ask you to run commands, install I Can Haz with `--system`, add
-`agent` to `allowed_users` in `~/.config/i-can-haz/config.ini`, and restart it:
-
-```sh
-systemctl --user restart i-can-haz
-```
