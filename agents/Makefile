@@ -28,6 +28,7 @@ SUDOERS := /etc/sudoers.d/as-agent
 INSTALL_USER := install_user.sh
 INSTALL_TOOLS := install_tools.sh
 LOCKDOWN := lockdown.sh
+AGENT_CONFIG ?= $(HOME)/Projects/agent_config
 
 .PHONY: all
 all:
@@ -73,9 +74,16 @@ install_tools: check_root $(INSTALL_TOOLS)
 lockdown: $(LOCKDOWN)
 > ./$(LOCKDOWN)
 
+.PHONY: check_agent_config
+check_agent_config:
+> @if [ ! -d "$(AGENT_CONFIG)" ]; then
+>     echo "ERROR: Missing '$(AGENT_CONFIG)', clone it or set AGENT_CONFIG!" >&2
+>     exit 1
+> fi
+
 # Makes both users share the same rules and skills. The agent goes first, because
 # it checks that it cannot edit any of them.
 .PHONY: link
-link:
-> as-agent "$$HOME/Projects/agent_config/link.sh"
-> "$$HOME/Projects/agent_config/link.sh"
+link: check_agent_config
+> as-agent "$(AGENT_CONFIG)/link.sh"
+> "$(AGENT_CONFIG)/link.sh"

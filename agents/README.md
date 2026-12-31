@@ -236,6 +236,10 @@ both home directories, use the following command:
 make link
 ```
 
+If your copy has another name, use `make link AGENT_CONFIG=PATH`. Keep it in
+`~/Projects`, because the agent cannot access the rest of your home directory.
+`agent-share` only refuses to share the default path, so do not share your copy.
+
 Both tools load everything in `rules`. The whole directory is linked, so a new
 rule needs no new link, but do not put rules for only one machine or user there.
 After you add a skill, run `make link` again. If you remove a skill, remove the
