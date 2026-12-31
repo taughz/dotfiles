@@ -10,9 +10,9 @@ IFS=$'\n\t'
 AGENT_USER="agent"
 PROJECTS_DIR="$HOME/Projects"
 
-# Instructions and skills in the projects directory, which the main user's own
-# Claude and Copilot load
-PROTECTED_NAMES=("instructions" "skills")
+# Rules and skills in the projects directory, which the main user's own Claude and
+# Copilot load
+PROTECTED_NAMES=("agent_config")
 
 # Usage: show_usage
 #

@@ -7,24 +7,30 @@ set -o nounset
 set -o pipefail
 IFS=$'\n\t'
 
-# Links the user's instructions for Claude and Copilot to the shared copies in
-# the projects directory. Both the main user and the agent user can run this, so
-# that they use the same files. The main user's own tools load them, so the agent
-# user refuses to link anything that it could change.
+# Links the user's rules and skills for Claude and Copilot to the shared copies
+# in the projects directory. Both the main user and the agent user can run this,
+# so that they use the same files. The main user's own tools load them, so the
+# agent user refuses to link anything that it could change.
 
 AGENT_USER="agent"
 
-# Each shared file, relative to the projects directory, and the link to it,
-# relative to the home directory
-INSTRUCTION_LINKS=(
-    "instructions/claude/CLAUDE.md:.claude/CLAUDE.md"
-    "instructions/copilot/copilot-instructions.md:.copilot/copilot-instructions.md"
+# Each shared directory of rules, relative to the projects directory, and the
+# directory for the links to them, relative to the home directory. Each rule has
+# its own link, because Copilot does not follow a link to a directory of rules.
+RULE_DIRS=(
+    "agent_config/rules/shared:.claude/rules/shared"
+    "agent_config/rules/claude:.claude/rules/claude"
+    "agent_config/rules/shared:.copilot/instructions/shared"
+    "agent_config/rules/copilot:.copilot/instructions/copilot"
 )
+# Each shared skill, and the link to it, relative to the same directories
 SKILL_LINKS=(
-    "skills/taughz-og-shell-style:.claude/skills/taughz-og-shell-style"
-    "skills/taughz-og-shell-style:.copilot/skills/taughz-og-shell-style"
-    "skills/taughz-shell-style:.claude/skills/taughz-shell-style"
-    "skills/taughz-shell-style:.copilot/skills/taughz-shell-style"
+    "agent_config/skills/taughz-og-shell-style:.claude/skills/taughz-og-shell-style"
+    "agent_config/skills/taughz-og-shell-style:.copilot/skills/taughz-og-shell-style"
+    "agent_config/skills/taughz-shell-style:.claude/skills/taughz-shell-style"
+    "agent_config/skills/taughz-shell-style:.copilot/skills/taughz-shell-style"
+    "agent_config/skills/core-worktrees:.copilot/skills/core-worktrees"
+    "agent_config/skills/bazel-agent-config:.copilot/skills/bazel-agent-config"
 )
 
 # Usage: show_usage
@@ -32,12 +38,11 @@ SKILL_LINKS=(
 # Prints help message for this script.
 function show_usage() {
     cat <<EOF >&2
-Usage: $(basename "$0") [-s | --skills] [-h | --help] PROJECTS_DIR
+Usage: $(basename "$0") [-h | --help] PROJECTS_DIR
 
-Link your instructions for Claude and Copilot to the copies in PROJECTS_DIR. An
-existing file is only replaced if it is the same as the shared copy.
+Link your rules and skills for Claude and Copilot to the copies in PROJECTS_DIR.
+Existing links are replaced, but existing files and directories are not.
 
-    -s | --skills               Link the shell style skills too
     -h | --help                 Display this help message
 EOF
 }
@@ -125,9 +130,6 @@ function is_writable() {
     return 1
 }
 
-# Default options
-link_skills=0
-
 # Process all arguments
 while [ $# -gt 0 ]; do
     replace_arg=""
@@ -137,7 +139,6 @@ while [ $# -gt 0 ]; do
     elif [ "${1:0:1}" != "-" ]; then
         # Positional argument
         break
-    elif match_opt_b -s --skills "$1" link_skills replace_arg; then :
     elif match_opt_b -h --help "$1" _ replace_arg; then
         show_usage
         exit 0
@@ -166,10 +167,14 @@ if [ ! -d "$1" ]; then
 fi
 projects_dir=$(realpath "$1")
 
-links=("${INSTRUCTION_LINKS[@]}")
-if [ $link_skills -ne 0 ]; then
-    links+=("${SKILL_LINKS[@]}")
-fi
+links=("${SKILL_LINKS[@]}")
+for rule_ent in "${RULE_DIRS[@]}"; do
+    rule_dir=${rule_ent%%:*}; link_dir=${rule_ent#*:}
+    for rule in "$projects_dir/$rule_dir"/*.instructions.md; do
+        rule_name=$(basename "$rule")
+        links+=("$rule_dir/$rule_name:$link_dir/$rule_name")
+    done
+done
 
 current_user=$(id -un)
 

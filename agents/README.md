@@ -106,10 +106,10 @@ agent-share --revoke ~/Projects/my_project
 ```
 
 Do not share this repository. You run its Makefiles as root, so an agent that
-can edit them can become root. The same goes for `~/Projects/instructions` and
-`~/Projects/skills`, which your own Claude and Copilot load. `agent-share`
-refuses to share them, or any directory that contains them. For the same reason,
-do not share anything else that you install as root.
+can edit them can become root. Do not share `~/Projects/agent_config` either,
+because your own Claude and Copilot load it. `agent-share` refuses to share
+both, or any directory that contains them. In general, do not share anything
+that you install as root.
 
 ## Agent Commits
 
@@ -227,29 +227,37 @@ each clone, it shows commits that you have not fetched, and uncommitted changes.
 
 ## Instructions
 
-You and the agent can share the same instructions for Claude and Copilot. The
-files are in `~/Projects/instructions`, because the agent cannot access your
-`~/.claude` or `~/.copilot`. Each directory can be a clone of a Gist:
-
-```sh
-mkdir -p ~/Projects/instructions
-cd ~/Projects/instructions
-git clone https://gist.github.com/CLAUDE_GIST_ID.git claude
-git clone https://gist.github.com/COPILOT_GIST_ID.git copilot
-```
-
-The first has `CLAUDE.md`, and the second has `copilot-instructions.md`. Then,
-to link to them from both home directories, use the following command:
+You and the agent can share the same rules and skills for Claude and Copilot.
+They are in `~/Projects/agent_config`, a clone of a private repository, because
+the agent cannot access your `~/.claude` or `~/.copilot`. To link to them from
+both home directories, use the following command:
 
 ```sh
 make link
 ```
 
-This also links the agent to the shell style skills in `~/Projects/skills`. An
-edit to any of these files applies to both users, starting with the next
+The rules in `rules/shared` are for both tools, and the ones in `rules/claude`
+and `rules/copilot` are for one. After you add a rule, run `make link` again. A
+new skill must be added to `link_instructions.sh` first. If you remove a rule or
+a skill, remove the links to it as well.
+
+An edit to any of these files applies to both users, starting with the next
 session. The agent cannot edit them, so ask your own Claude to change them.
 `make link` checks that the agent cannot edit them, and `agent-share` refuses to
 share them.
+
+To try something out with only the agent, use its own `CLAUDE.md` or
+`copilot-instructions.md`. These are loaded as well as the rules, and `make link`
+leaves them alone. To edit them, use the following commands:
+
+```sh
+as-agent nano /home/agent/.claude/CLAUDE.md
+as-agent nano /home/agent/.copilot/copilot-instructions.md
+```
+
+They add to the rules, so say so if something in them should replace a rule. The
+agent can edit these files too. Delete them when you are done, or move what you
+want to keep into the rules.
 
 ## Limits
 

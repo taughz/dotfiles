@@ -74,10 +74,9 @@ install_tools: check_root $(INSTALL_TOOLS)
 lockdown: $(LOCKDOWN)
 > ./$(LOCKDOWN)
 
-# Makes both users share the same instructions, and gives the agent user the
-# shell style skills as well. The agent goes first, because it checks that it
-# cannot edit any of them.
+# Makes both users share the same rules and skills. The agent goes first, because
+# it checks that it cannot edit any of them.
 .PHONY: link
 link: $(LINK_INSTRUCTIONS)
-> as-agent ./$(LINK_INSTRUCTIONS) --skills "$$HOME/Projects"
+> as-agent ./$(LINK_INSTRUCTIONS) "$$HOME/Projects"
 > ./$(LINK_INSTRUCTIONS) "$$HOME/Projects"
