@@ -28,7 +28,6 @@ SUDOERS := /etc/sudoers.d/as-agent
 INSTALL_USER := install_user.sh
 INSTALL_TOOLS := install_tools.sh
 LOCKDOWN := lockdown.sh
-LINK_INSTRUCTIONS := link_instructions.sh
 
 .PHONY: all
 all:
@@ -77,6 +76,6 @@ lockdown: $(LOCKDOWN)
 # Makes both users share the same rules and skills. The agent goes first, because
 # it checks that it cannot edit any of them.
 .PHONY: link
-link: $(LINK_INSTRUCTIONS)
-> as-agent ./$(LINK_INSTRUCTIONS) "$$HOME/Projects"
-> ./$(LINK_INSTRUCTIONS) "$$HOME/Projects"
+link:
+> as-agent "$$HOME/Projects/agent_config/link.sh"
+> "$$HOME/Projects/agent_config/link.sh"

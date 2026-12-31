@@ -238,8 +238,8 @@ make link
 
 Both tools load everything in `rules`. The whole directory is linked, so a new
 rule needs no new link, but do not put rules for only one machine or user there.
-To add a skill, add its links to `link_instructions.sh`, and then run
-`make link` again. If you remove a skill, remove the links to it as well.
+After you add a skill, run `make link` again. If you remove a skill, remove the
+links to it as well.
 
 An edit to any of these files applies to both users, starting with the next
 session. The agent cannot edit them, so ask your own Claude to change them.
