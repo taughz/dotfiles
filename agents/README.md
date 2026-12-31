@@ -236,10 +236,10 @@ both home directories, use the following command:
 make link
 ```
 
-The rules in `rules/shared` are for both tools, and the ones in `rules/claude`
-and `rules/copilot` are for one. After you add a rule, run `make link` again. A
-new skill must be added to `link_instructions.sh` first. If you remove a rule or
-a skill, remove the links to it as well.
+Both tools load everything in `rules`. The whole directory is linked, so a new
+rule needs no new link, but do not put rules for only one machine or user there.
+To add a skill, add its links to `link_instructions.sh`, and then run
+`make link` again. If you remove a skill, remove the links to it as well.
 
 An edit to any of these files applies to both users, starting with the next
 session. The agent cannot edit them, so ask your own Claude to change them.
@@ -247,8 +247,8 @@ session. The agent cannot edit them, so ask your own Claude to change them.
 share them.
 
 To try something out with only the agent, use its own `CLAUDE.md` or
-`copilot-instructions.md`. These are loaded as well as the rules, and `make link`
-leaves them alone. To edit them, use the following commands:
+`copilot-instructions.md`. These are loaded as well as the rules, and
+`make link` leaves them alone. To edit them, use the following commands:
 
 ```sh
 as-agent nano /home/agent/.claude/CLAUDE.md

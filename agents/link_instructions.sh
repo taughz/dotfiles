@@ -14,22 +14,19 @@ IFS=$'\n\t'
 
 AGENT_USER="agent"
 
-# Each shared directory of rules, relative to the projects directory, and the
-# directory for the links to them, relative to the home directory. Each rule has
-# its own link, because Copilot does not follow a link to a directory of rules.
-RULE_DIRS=(
-    "agent_config/rules/shared:.claude/rules/shared"
-    "agent_config/rules/claude:.claude/rules/claude"
-    "agent_config/rules/shared:.copilot/instructions/shared"
-    "agent_config/rules/copilot:.copilot/instructions/copilot"
-)
-# Each shared skill, and the link to it, relative to the same directories
-SKILL_LINKS=(
+# Each shared directory, relative to the projects directory, and the link to it,
+# relative to the home directory. The rules are linked as a whole, because
+# Copilot ignores a linked directory inside its instructions directory.
+SHARED_LINKS=(
+    "agent_config/rules:.claude/rules"
+    "agent_config/rules:.copilot/instructions"
     "agent_config/skills/taughz-og-shell-style:.claude/skills/taughz-og-shell-style"
     "agent_config/skills/taughz-og-shell-style:.copilot/skills/taughz-og-shell-style"
     "agent_config/skills/taughz-shell-style:.claude/skills/taughz-shell-style"
     "agent_config/skills/taughz-shell-style:.copilot/skills/taughz-shell-style"
+    "agent_config/skills/core-worktrees:.claude/skills/core-worktrees"
     "agent_config/skills/core-worktrees:.copilot/skills/core-worktrees"
+    "agent_config/skills/bazel-agent-config:.claude/skills/bazel-agent-config"
     "agent_config/skills/bazel-agent-config:.copilot/skills/bazel-agent-config"
 )
 
@@ -167,20 +164,11 @@ if [ ! -d "$1" ]; then
 fi
 projects_dir=$(realpath "$1")
 
-links=("${SKILL_LINKS[@]}")
-for rule_ent in "${RULE_DIRS[@]}"; do
-    rule_dir=${rule_ent%%:*}; link_dir=${rule_ent#*:}
-    for rule in "$projects_dir/$rule_dir"/*.instructions.md; do
-        rule_name=$(basename "$rule")
-        links+=("$rule_dir/$rule_name:$link_dir/$rule_name")
-    done
-done
-
 current_user=$(id -un)
 
 # Check everything first, so a problem does not leave only some of the links
 all_ok=1
-for link_ent in "${links[@]}"; do
+for link_ent in "${SHARED_LINKS[@]}"; do
     source=$projects_dir/${link_ent%%:*}; link=$HOME/${link_ent#*:}
     if ! can_link "$source" "$link"; then
         all_ok=0
@@ -193,7 +181,7 @@ if [ $all_ok -eq 0 ]; then
     exit 1
 fi
 
-for link_ent in "${links[@]}"; do
+for link_ent in "${SHARED_LINKS[@]}"; do
     source=$projects_dir/${link_ent%%:*}; link=$HOME/${link_ent#*:}
     mkdir -p "$(dirname "$link")"
     ln -sfn "$source" "$link"
